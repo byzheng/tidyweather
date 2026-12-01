@@ -87,7 +87,8 @@ thermal_time <- function(mint, maxt, x_temp, y_temp,
 #' @param maxt A numeric vector of daily maximum temperatures.
 #' @param date A \code{Date} vector with the same length as \code{mint}, used to
 #'   determine the day of year for day length calculations.
-#' @param latitude Latitude of the site (deg) as a single numeric value.
+#' @param latitude Latitude of the site (deg), as a numeric vector containing
+#'   one unique finite value between -90 and 90.
 #' @param hourly A logical value indicating whether to return hourly temperatures. If \code{FALSE}, daily mean temperatures are returned.
 #'
 #' @return A numeric vector of daily mean temperatures, with one value per
@@ -131,7 +132,7 @@ interpolate_hourly_sin_pp_adjusted <- function(
     stopifnot(is.numeric(mint), is.numeric(maxt), length(mint) == length(maxt))
     stopifnot(sum(is.na(mint)) == 0, sum(is.na(maxt)) == 0)
     stopifnot(all(mint <= maxt))
-    stopifnot(!is.null(latitude), is.numeric(latitude), length(latitude) == 1)
+    latitude <- validate_latitude(latitude)
     stopifnot(is.logical(hourly), length(hourly) == 1)
     
     nday <- length(mint)

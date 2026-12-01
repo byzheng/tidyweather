@@ -88,17 +88,57 @@ test_that("interpolate_hourly_sin_pp_adjusted returns hourly matrix when hourly 
     expect_equal(round(daily, 1), c(16.7, 24.1, 20.1))
 })
 
-test_that("interpolate_hourly_sin_pp_adjusted requires scalar latitude", {
+test_that("interpolate_hourly_sin_pp_adjusted accepts one unique latitude", {
     mint <- c(0, 10)
     maxt <- c(30, 40)
     date <- as.Date(c("2020-01-01", "2020-01-02"))
-    expect_error(interpolate_hourly_sin_pp_adjusted(mint, maxt, date = date, latitude = c(-27.5, -28)))
+    scalar <- interpolate_hourly_sin_pp_adjusted(mint, maxt, date = date, latitude = -27.5)
+    expect_equal(interpolate_hourly_sin_pp_adjusted(mint, maxt, date = date, latitude = c(-27.5, -27.5)), scalar)
+    expect_equal(
+        interpolate_hourly_sin_pp_adjusted(mint, maxt, date = date, latitude = c(-27.5, -27.5), hourly = TRUE),
+        interpolate_hourly_sin_pp_adjusted(mint, maxt, date = date, latitude = -27.5, hourly = TRUE)
+    )
+    expect_equal(
+        thermal_time(mint, maxt, c(0, 20, 35), c(0, 20, 0), method = "HourlySinPpAdjusted",
+                     latitude = c(-27.5, -27.5), date = date),
+        thermal_time(mint, maxt, c(0, 20, 35), c(0, 20, 0), method = "HourlySinPpAdjusted",
+                     latitude = -27.5, date = date)
+    )
+    expect_error(interpolate_hourly_sin_pp_adjusted(mint, maxt, date = date, latitude = c(-27.5, -28)), "exactly one unique value")
+    expect_error(
+        thermal_time(mint, maxt, c(0, 20, 35), c(0, 20, 0), method = "HourlySinPpAdjusted",
+                     latitude = c(-27.5, -28), date = date),
+        "exactly one unique value"
+    )
+    expect_error(interpolate_hourly_sin_pp_adjusted(mint, maxt, date = date, latitude = numeric(0)), "exactly one unique value")
+    expect_error(interpolate_hourly_sin_pp_adjusted(mint, maxt, date = date, latitude = c(-27.5, NA_real_)))
+    expect_error(interpolate_hourly_sin_pp_adjusted(mint, maxt, date = date, latitude = Inf))
     expect_error(interpolate_hourly_sin_pp_adjusted(mint, maxt, date = date, latitude = "not numeric"))
     expect_error(interpolate_hourly_sin_pp_adjusted(mint, maxt, date = date, latitude = -27.4, hourly = "not logical"))
     expect_error(interpolate_hourly_sin_pp_adjusted(c(10), maxt, date = date, latitude = c(-27.5, -28)))
     expect_error(interpolate_hourly_sin_pp_adjusted(c(10, NA), maxt, date = date, latitude = c(-27.5, -28)))
     expect_error(interpolate_hourly_sin_pp_adjusted(c(10, 50), maxt, date = date, latitude = c(-27.5, -28)))
     expect_error(interpolate_hourly_sin_pp_adjusted(c(10, 10, 10, 10), maxt, date = date, latitude = c(-27.5, -28)))
+})
+
+test_that("day_length accepts one unique latitude", {
+    expect_equal(day_length(172, c(-27.5, -27.5)), day_length(172, -27.5))
+    expect_error(day_length(172, c(-27.5, -28)), "exactly one unique value")
+    expect_error(day_length(172, numeric(0)), "exactly one unique value")
+    expect_error(day_length(172, c(-27.5, NA_real_)))
+})
+
+test_that("latitude is restricted to -90 through 90 degrees", {
+    expect_true(is.finite(day_length(172, -90)))
+    expect_true(is.finite(day_length(172, 90)))
+    for (latitude in c(-90.001, 90.001)) {
+        expect_error(day_length(172, latitude), "between -90 and 90")
+        expect_error(
+            interpolate_hourly_sin_pp_adjusted(10, 30, as.Date("2020-01-01"),
+                                               latitude = c(latitude, latitude)),
+            "between -90 and 90"
+        )
+    }
 })
 
 test_that("thermal_time rejects NA values", {

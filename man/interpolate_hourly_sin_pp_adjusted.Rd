@@ -20,7 +20,8 @@ interpolate_hourly_sin_pp_adjusted(
 \item{date}{A \code{Date} vector with the same length as \code{mint}, used to
 determine the day of year for day length calculations.}
 
-\item{latitude}{Latitude of the site (deg) as a single numeric value.}
+\item{latitude}{Latitude of the site (deg), as a numeric vector containing
+one unique finite value between -90 and 90.}
 
 \item{hourly}{A logical value indicating whether to return hourly temperatures. If \code{FALSE}, daily mean temperatures are returned.}
 }

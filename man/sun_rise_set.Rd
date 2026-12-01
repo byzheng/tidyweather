@@ -16,7 +16,8 @@ sun_rise_set(
 \arguments{
 \item{date}{dates of class \code{Date}.}
 
-\item{latitude}{latitude of site (deg), positive north, in \verb{[-90, 90]}.}
+\item{latitude}{latitude of site (deg), positive north, in \verb{[-90, 90]}.
+A numeric vector must contain exactly one unique value.}
 
 \item{longitude}{longitude of site (deg), positive east, in \verb{[-180, 180]}.}
 

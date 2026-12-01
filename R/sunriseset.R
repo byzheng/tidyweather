@@ -7,6 +7,7 @@
 #'
 #' @param date dates of class `Date`.
 #' @param latitude latitude of site (deg), positive north, in `[-90, 90]`.
+#'   A numeric vector must contain exactly one unique value.
 #' @param longitude longitude of site (deg), positive east, in `[-180, 180]`.
 #' @param timezone Olson time zone name of the returned times, such as
 #' `"UTC"` (default) or `"Australia/Brisbane"`. See [OlsonNames()].
@@ -30,10 +31,9 @@
 sun_rise_set <- function(date, latitude, longitude, timezone = "UTC", angle = 6, flag = c("rise", "set")) {
     flag <- match.arg(flag)
     stopifnot(inherits(date, "Date"), length(date) > 0, !anyNA(date))
-    stopifnot(is.numeric(latitude), length(latitude) == 1, is.finite(latitude),
-              latitude >= -90, latitude <= 90)
+    latitude <- validate_latitude(latitude)
     stopifnot(is.numeric(longitude), length(longitude) == 1, is.finite(longitude),
-              longitude >= -180, longitude <= 180)
+            longitude >= -180, longitude <= 180)
     stopifnot(is.character(timezone) && length(timezone) == 1)
     stopifnot(is.numeric(angle) && length(angle) == 1)
 

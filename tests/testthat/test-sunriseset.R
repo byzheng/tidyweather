@@ -26,6 +26,10 @@ test_that("sun_rise_set supports vectorized dates", {
 
     expect_equal(length(result), 2)
     expect_equal(as.Date(format(result, tz = "Australia/Brisbane")), dates)
+    expect_equal(
+        sun_rise_set(dates, latitude = c(-27.5, -27.5), longitude = 153, timezone = "Australia/Brisbane", angle = 0),
+        result
+    )
 })
 
 test_that("sun_rise_set requires Date input", {
@@ -40,9 +44,11 @@ test_that("sun_rise_set validates inputs", {
     expect_error(sun_rise_set(as.Date(c("2021-06-21", NA)), latitude = -27.5, longitude = 153))
     expect_error(sun_rise_set(as.Date(character()), latitude = -27.5, longitude = 153))
     expect_error(sun_rise_set(date, latitude = c(-27.5, -28), longitude = 153))
+    expect_error(sun_rise_set(date, latitude = numeric(0), longitude = 153))
+    expect_error(sun_rise_set(date, latitude = c(-27.5, NA_real_), longitude = 153))
     expect_error(sun_rise_set(date, latitude = "a", longitude = 153))
-    expect_error(sun_rise_set(date, latitude = 91, longitude = 153))
-    expect_error(sun_rise_set(date, latitude = -90.1, longitude = 153))
+    expect_error(sun_rise_set(date, latitude = 91, longitude = 153), "between -90 and 90")
+    expect_error(sun_rise_set(date, latitude = -90.1, longitude = 153), "between -90 and 90")
     expect_error(sun_rise_set(date, latitude = NA_real_, longitude = 153))
     expect_error(sun_rise_set(date, latitude = -27.5, longitude = 181))
     expect_error(sun_rise_set(date, latitude = -27.5, longitude = -180.5))

@@ -51,15 +51,30 @@ ttest_ts <- function(y, slope = NULL) {
 }
 
 
+validate_latitude <- function(latitude) {
+    stopifnot(is.numeric(latitude), all(is.finite(latitude)))
+    latitude <- unique(latitude)
+    if (length(latitude) != 1) {
+        stop("Latitude must have exactly one unique value.")
+    }
+    if (latitude < -90 || latitude > 90) {
+        stop("Latitude must be between -90 and 90 degrees.")
+    }
+    latitude
+}
+
+
 #' The time elapsed in hours between the specified sun angle 
 #' from 90 degree in am and pm. +ve above the horizon, -ve below the horizon.
 #' @param  doy day of year number    
-#' @param latitude latitude of site (deg) 
+#' @param latitude latitude of site (deg), as a numeric vector containing one
+#' unique finite value between -90 and 90.
 #' @param  angle angle to measure time between, such as twilight (deg).
 #' angular distance between 90 deg and end of twilight - altitude of sun. +ve up, -ve down.
 #' @return day length in hours
 #' @export
 day_length <- function( doy, latitude = NULL, angle = -6 ) {
+    latitude <- validate_latitude(latitude)
     # Constant Values
     aeqnox <- 82.25
     dg2rdn <- ( 2.0 * pi ) / 360.0
