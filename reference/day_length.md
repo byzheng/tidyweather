@@ -17,7 +17,8 @@ day_length(doy, latitude = NULL, angle = -6)
 
 - latitude:
 
-  latitude of site (deg)
+  latitude of site (deg), as a numeric vector containing one unique
+  finite value between -90 and 90.
 
 - angle:
 

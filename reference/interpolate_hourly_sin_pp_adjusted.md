@@ -35,7 +35,8 @@ interpolate_hourly_sin_pp_adjusted(
 
 - latitude:
 
-  Latitude of the site (deg) as a single numeric value.
+  Latitude of the site (deg), as a numeric vector containing one unique
+  finite value between -90 and 90.
 
 - hourly:
 

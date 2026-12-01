@@ -26,11 +26,13 @@ sun_rise_set(
 
 - latitude:
 
-  latitude of site (deg), positive north, in `[-90, 90]`.
+  latitude of site (deg), positive north, in `[-90, 90]`. A numeric
+  vector must contain exactly one unique value.
 
 - longitude:
 
-  longitude of site (deg), positive east, in `[-180, 180]`.
+  longitude of site (deg), positive east, in `[-180, 180]`. A numeric
+  vector must contain exactly one unique value.
 
 - timezone:
 

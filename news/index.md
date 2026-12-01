@@ -51,3 +51,8 @@ CRAN release: 2026-11-05
   air temperature and relative humidity.
 - Add a new function relative_humidity to calculate relative humidity
   from air temperature and dew point temperature.
+
+## tidyweather 0.3.6
+
+- Require that latitude and longitude vectors contain exactly one unique
+  value.
