@@ -19,7 +19,8 @@ sun_rise_set(
 \item{latitude}{latitude of site (deg), positive north, in \verb{[-90, 90]}.
 A numeric vector must contain exactly one unique value.}
 
-\item{longitude}{longitude of site (deg), positive east, in \verb{[-180, 180]}.}
+\item{longitude}{longitude of site (deg), positive east, in \verb{[-180, 180]}.
+A numeric vector must contain exactly one unique value.}
 
 \item{timezone}{Olson time zone name of the returned times, such as
 \code{"UTC"} (default) or \code{"Australia/Brisbane"}. See \code{\link[=OlsonNames]{OlsonNames()}}.}

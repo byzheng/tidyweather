@@ -30,6 +30,10 @@ test_that("sun_rise_set supports vectorized dates", {
         sun_rise_set(dates, latitude = c(-27.5, -27.5), longitude = 153, timezone = "Australia/Brisbane", angle = 0),
         result
     )
+    expect_equal(
+        sun_rise_set(dates, latitude = -27.5, longitude = c(153, 153), timezone = "Australia/Brisbane", angle = 0),
+        result
+    )
 })
 
 test_that("sun_rise_set requires Date input", {
@@ -50,12 +54,22 @@ test_that("sun_rise_set validates inputs", {
     expect_error(sun_rise_set(date, latitude = 91, longitude = 153), "between -90 and 90")
     expect_error(sun_rise_set(date, latitude = -90.1, longitude = 153), "between -90 and 90")
     expect_error(sun_rise_set(date, latitude = NA_real_, longitude = 153))
-    expect_error(sun_rise_set(date, latitude = -27.5, longitude = 181))
-    expect_error(sun_rise_set(date, latitude = -27.5, longitude = -180.5))
-    expect_error(sun_rise_set(date, latitude = -27.5, longitude = c(150, 153)))
+    expect_error(sun_rise_set(date, latitude = -27.5, longitude = 181), "between -180 and 180")
+    expect_error(sun_rise_set(date, latitude = -27.5, longitude = -180.5), "between -180 and 180")
+    expect_error(sun_rise_set(date, latitude = -27.5, longitude = c(150, 153)), "exactly one unique value")
+    expect_error(sun_rise_set(date, latitude = -27.5, longitude = numeric(0)), "exactly one unique value")
+    expect_error(sun_rise_set(date, latitude = -27.5, longitude = c(153, NA_real_)))
+    expect_error(sun_rise_set(date, latitude = -27.5, longitude = "153"))
     expect_error(sun_rise_set(date, latitude = -27.5, longitude = Inf))
     expect_error(sun_rise_set(date, latitude = -27.5, longitude = 153, timezone = 10))
     expect_error(sun_rise_set(date, latitude = -27.5, longitude = 153, angle = "6"))
+})
+
+test_that("sun_rise_set accepts longitude range boundaries", {
+    date <- as.Date("2021-06-21")
+    for (longitude in c(-180, 180)) {
+        expect_s3_class(sun_rise_set(date, latitude = 0, longitude = longitude), "POSIXct")
+    }
 })
 
 test_that("sun_rise_set errors when the sun does not rise", {

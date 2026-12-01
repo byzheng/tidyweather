@@ -64,6 +64,19 @@ validate_latitude <- function(latitude) {
 }
 
 
+validate_longitude <- function(longitude) {
+    stopifnot(is.numeric(longitude), all(is.finite(longitude)))
+    longitude <- unique(longitude)
+    if (length(longitude) != 1) {
+        stop("Longitude must have exactly one unique value.")
+    }
+    if (longitude < -180 || longitude > 180) {
+        stop("Longitude must be between -180 and 180 degrees.")
+    }
+    longitude
+}
+
+
 #' The time elapsed in hours between the specified sun angle 
 #' from 90 degree in am and pm. +ve above the horizon, -ve below the horizon.
 #' @param  doy day of year number    
