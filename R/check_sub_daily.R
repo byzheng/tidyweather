@@ -32,11 +32,13 @@
 #' check_sub_daily(weather, temperature_range = c(-50, 60))
 #' weather |> assert_sub_daily() |> nrow()
 #' @export
-check_sub_daily <- function(data, timestamp = "timestamp", temperature = "temperature",
-                            sampling_interval = 900, temperature_range = NULL,
-                            slope_limit = NULL, curvature_limit = NULL,
-                            latitude = NULL, longitude = NULL,
-                            sunrise_tolerance = 10800) {
+check_sub_daily <- function(
+    data, timestamp = "timestamp", temperature = "temperature",
+    sampling_interval = 900, temperature_range = NULL,
+    slope_limit = NULL, curvature_limit = NULL,
+    latitude = NULL, longitude = NULL,
+    sunrise_tolerance = 10800
+) {
     if (!is.data.frame(data) || nrow(data) == 0L) {
         return("data must be a non-empty data frame")
     }
@@ -50,45 +52,15 @@ check_sub_daily <- function(data, timestamp = "timestamp", temperature = "temper
         stop("timestamp and temperature must each select a different column")
     }
     times <- data[[unname(time_column)]]
-    values <- data[[unname(temp_column)]]
     if (!inherits(times, "POSIXct") || anyNA(times) ||
         any(!is.finite(as.numeric(times)))) {
         return("timestamp must contain non-missing, finite POSIXct values")
-    }
-    if (!is.numeric(values) || !is.null(dim(values))) {
-        return("temperature must be a numeric column")
-    }
-    if (any(!is.finite(values) & !is.na(values))) {
-        return("non-missing temperatures must be finite")
     }
     if (!is.numeric(sampling_interval) || length(sampling_interval) != 1L ||
         !is.finite(sampling_interval) || sampling_interval <= 0 ||
         sampling_interval >= 86400) {
         stop("sampling_interval must be a positive number of seconds less than one day")
     }
-    if (!is.null(temperature_range) &&
-        (!is.numeric(temperature_range) || length(temperature_range) != 2L ||
-         any(!is.finite(temperature_range)) || temperature_range[1] > temperature_range[2])) {
-        stop("temperature_range must contain two finite, ordered numeric bounds")
-    }
-    for (limit in list(slope_limit = slope_limit, curvature_limit = curvature_limit,
-                       sunrise_tolerance = sunrise_tolerance)) {
-        if (!is.null(limit) && (!is.numeric(limit) || length(limit) != 1L ||
-            !is.finite(limit) || limit < 0)) {
-            stop("limits and sunrise_tolerance must be single non-negative finite numbers")
-        }
-    }
-    if (is.null(sunrise_tolerance)) {
-        stop("sunrise_tolerance must be a single non-negative finite number")
-    }
-    if (xor(is.null(latitude), is.null(longitude))) {
-        stop("latitude and longitude must be supplied together")
-    }
-    if (!is.null(latitude)) {
-        latitude <- validate_latitude(latitude)
-        longitude <- validate_longitude(longitude)
-    }
-
     timezone <- attr(times, "tzone")
     if (is.null(timezone) || identical(timezone, "")) {
         timezone <- Sys.timezone()
@@ -100,18 +72,13 @@ check_sub_daily <- function(data, timestamp = "timestamp", temperature = "temper
 
     order_time <- order(times)
     times <- times[order_time]
-    values <- values[order_time]
     issues <- c(
         check_sub_daily_times(times, sampling_interval),
-        check_sub_daily_temperature(data, names(temp_column), times, values,
+        check_sub_daily_temperature(data, names(temp_column), times, order_time,
                                     sampling_interval, temperature_range,
-                                    slope_limit, curvature_limit)
+                                    slope_limit, curvature_limit, timezone,
+                                    latitude, longitude, sunrise_tolerance)
     )
-    if (!is.null(latitude)) {
-        issues <- c(issues, check_sub_daily_sunrise(times, values, timezone,
-                                                   latitude, longitude,
-                                                   sunrise_tolerance))
-    }
     if (length(issues)) paste(issues, collapse = "; ") else TRUE
 }
 
@@ -151,9 +118,40 @@ check_sub_daily_times <- function(times, sampling_interval) {
     issues
 }
 
-check_sub_daily_temperature <- function(data, column, times, values,
+check_sub_daily_temperature <- function(data, column, times, order_time,
                                         sampling_interval, temperature_range,
-                                        slope_limit, curvature_limit) {
+                                        slope_limit, curvature_limit, timezone,
+                                        latitude, longitude, sunrise_tolerance) {
+    values <- data[[column]]
+    if (!is.numeric(values) || !is.null(dim(values))) {
+        return("temperature must be a numeric column")
+    }
+    if (any(!is.finite(values) & !is.na(values))) {
+        return("non-missing temperatures must be finite")
+    }
+    if (!is.null(temperature_range) &&
+        (!is.numeric(temperature_range) || length(temperature_range) != 2L ||
+         any(!is.finite(temperature_range)) || temperature_range[1] > temperature_range[2])) {
+        stop("temperature_range must contain two finite, ordered numeric bounds")
+    }
+    for (limit in list(slope_limit = slope_limit, curvature_limit = curvature_limit,
+                       sunrise_tolerance = sunrise_tolerance)) {
+        if (!is.null(limit) && (!is.numeric(limit) || length(limit) != 1L ||
+            !is.finite(limit) || limit < 0)) {
+            stop("limits and sunrise_tolerance must be single non-negative finite numbers")
+        }
+    }
+    if (is.null(sunrise_tolerance)) {
+        stop("sunrise_tolerance must be a single non-negative finite number")
+    }
+    if (xor(is.null(latitude), is.null(longitude))) {
+        stop("latitude and longitude must be supplied together")
+    }
+    if (!is.null(latitude)) {
+        latitude <- validate_latitude(latitude)
+        longitude <- validate_longitude(longitude)
+    }
+    values <- values[order_time]
     issues <- character()
     missing <- check_missing_values(data, column)
     if (!is.null(missing)) {
@@ -185,6 +183,11 @@ check_sub_daily_temperature <- function(data, column, times, values,
             issues <- c(issues, paste0(sum(abs(curvature) > curvature_limit, na.rm = TRUE),
                                        " temperature curvatures exceed the limit"))
         }
+    }
+    if (!is.null(latitude)) {
+        issues <- c(issues, check_sub_daily_sunrise(times, values, timezone,
+                                                   latitude, longitude,
+                                                   sunrise_tolerance))
     }
     issues
 }
