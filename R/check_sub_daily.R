@@ -43,10 +43,14 @@ check_sub_daily <- function(
         return("data must be a non-empty data frame")
     }
 
-    time_column <- tidyselect::eval_select(rlang::enquo(timestamp), data,
-                                           allow_rename = FALSE)
-    temp_column <- tidyselect::eval_select(rlang::enquo(temperature), data,
-                                           allow_rename = FALSE)
+    time_column <- tidyselect::eval_select(
+        rlang::enquo(timestamp), data,
+        allow_rename = FALSE
+    )
+    temp_column <- tidyselect::eval_select(
+        rlang::enquo(temperature), data,
+        allow_rename = FALSE
+    )
     if (length(time_column) != 1L || length(temp_column) != 1L ||
         unname(time_column) == unname(temp_column)) {
         stop("timestamp and temperature must each select a different column")
@@ -63,6 +67,7 @@ check_sub_daily <- function(
     }
     timezone <- attr(times, "tzone")
     if (is.null(timezone) || identical(timezone, "")) {
+        message("No time zone specified, using system time zone.")
         timezone <- Sys.timezone()
     }
     if (!is.character(timezone) || length(timezone) != 1L ||
@@ -74,21 +79,25 @@ check_sub_daily <- function(
     times <- times[order_time]
     issues <- c(
         check_sub_daily_times(times, sampling_interval),
-        check_sub_daily_temperature(data, names(temp_column), times, order_time,
-                                    sampling_interval, temperature_range,
-                                    slope_limit, curvature_limit, timezone,
-                                    latitude, longitude, sunrise_tolerance)
+        check_sub_daily_temperature(
+            data, names(temp_column), times, order_time,
+            sampling_interval, temperature_range,
+            slope_limit, curvature_limit, timezone,
+            latitude, longitude, sunrise_tolerance
+        )
     )
     if (length(issues)) paste(issues, collapse = "; ") else TRUE
 }
 
 #' @rdname check_sub_daily
 #' @export
-assert_sub_daily <- function(data, timestamp = "timestamp", temperature = "temperature",
-                             sampling_interval = 900, temperature_range = NULL,
-                             slope_limit = NULL, curvature_limit = NULL,
-                             latitude = NULL, longitude = NULL,
-                             sunrise_tolerance = 10800) {
+assert_sub_daily <- function(
+    data, timestamp = "timestamp", temperature = "temperature",
+    sampling_interval = 900, temperature_range = NULL,
+    slope_limit = NULL, curvature_limit = NULL,
+    latitude = NULL, longitude = NULL,
+    sunrise_tolerance = 10800
+) {
     result <- check_sub_daily(
         data, timestamp = {{ timestamp }}, temperature = {{ temperature }},
         sampling_interval = sampling_interval, temperature_range = temperature_range,
@@ -118,10 +127,12 @@ check_sub_daily_times <- function(times, sampling_interval) {
     issues
 }
 
-check_sub_daily_temperature <- function(data, column, times, order_time,
-                                        sampling_interval, temperature_range,
-                                        slope_limit, curvature_limit, timezone,
-                                        latitude, longitude, sunrise_tolerance) {
+check_sub_daily_temperature <- function(
+    data, column, times, order_time,
+    sampling_interval, temperature_range,
+    slope_limit, curvature_limit, timezone,
+    latitude, longitude, sunrise_tolerance
+) {
     values <- data[[column]]
     if (!is.numeric(values) || !is.null(dim(values))) {
         return("temperature must be a numeric column")
@@ -192,8 +203,10 @@ check_sub_daily_temperature <- function(data, column, times, order_time,
     issues
 }
 
-check_sub_daily_sunrise <- function(times, values, timezone, latitude, longitude,
-                                    sunrise_tolerance) {
+check_sub_daily_sunrise <- function(
+    times, values, timezone, latitude, longitude,
+    sunrise_tolerance
+) {
     # Check whether daily minimum temperature is around nautical dawn.
     dates <- as.Date(format(times, "%Y-%m-%d", tz = timezone))
     valid_dates <- unique(dates[!is.na(values)])
