@@ -4,6 +4,13 @@
 
 - [`center_time()`](https://tidyweather.bangyou.me/reference/center_time.md)
   : Center timestamps on a daily time
+- [`check_sub_daily()`](https://tidyweather.bangyou.me/reference/check_sub_daily.md)
+  [`assert_sub_daily()`](https://tidyweather.bangyou.me/reference/check_sub_daily.md)
+  [`check_sub_daily_times()`](https://tidyweather.bangyou.me/reference/check_sub_daily.md)
+  [`assert_sub_daily_times()`](https://tidyweather.bangyou.me/reference/check_sub_daily.md)
+  [`check_sub_daily_temperature()`](https://tidyweather.bangyou.me/reference/check_sub_daily.md)
+  [`assert_sub_daily_temperature()`](https://tidyweather.bangyou.me/reference/check_sub_daily.md)
+  : Validate sub-daily weather records
 - [`check_weather()`](https://tidyweather.bangyou.me/reference/check_weather.md)
   : Check weather records for data quality issues
 - [`day_length()`](https://tidyweather.bangyou.me/reference/day_length.md)
