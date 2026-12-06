@@ -87,13 +87,15 @@ defaulting to \code{c(600, 1200)} (10 to 20 minutes). Both bounds must be
 positive and less than one day. A single number specifies an exact
 interval.}
 
-\item{temperature_range}{Optional inclusive numeric bounds for temperature.}
+\item{temperature_range}{Optional ordered, finite, inclusive numeric bounds
+for temperature. If \code{NULL}, no range check is performed.}
 
 \item{slope_limit, curvature_limit}{Optional non-negative limits. Slope is
 the change in temperature per second; curvature is the difference
 between consecutive slopes. Only consecutive, non-missing observations
 within the accepted interval are used. Observations at duplicate timestamps
-are excluded from these checks.}
+are excluded from these checks. If a limit is \code{NULL}, that check is
+skipped.}
 
 \item{latitude, longitude}{Optional site coordinates. If both are supplied,
 daily temperature minima are compared with nautical dawn. This check is
@@ -116,6 +118,15 @@ daily minima away from nautical dawn. Records are not changed or filled.
 Temperature-only checks require timestamps but do not report timestamp
 duplicates or unexpected intervals; use the timestamp check for those.
 }
+\details{
+Timestamps are sorted for checking, and intervals are measured in elapsed
+seconds. The timestamp check counts all rows at duplicated timestamps.
+A single observation has no intervals to check.
+
+For the optional dawn check, the closest occurrence of a tied daily minimum
+is used. Errors from \code{\link[=sun_rise_set]{sun_rise_set()}}, such as polar day or night, are
+propagated.
+}
 \examples{
 times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:3 * 900
 weather <- data.frame(timestamp = times, temperature = c(12, 13, 14, 15))
@@ -123,4 +134,16 @@ check_sub_daily(weather, temperature_range = c(-50, 60))
 check_sub_daily_times(weather["timestamp"])
 check_sub_daily_temperature(weather, temperature_range = c(-50, 60))
 weather |> assert_sub_daily() |> nrow()
+
+# Select differently named columns and validate them in a pipeline.
+observations <- data.frame(observed_at = times, air_temp = c(12, 13, 14, 15))
+observations |>
+  assert_sub_daily_times(timestamp = observed_at) |>
+  assert_sub_daily_temperature(timestamp = observed_at, temperature = air_temp,
+                               temperature_range = c(-50, 60))
+
+# Invalid data return a diagnostic string from the check function.
+observations$air_temp[2] <- NA
+check_sub_daily_temperature(observations, timestamp = observed_at,
+                            temperature = air_temp)
 }

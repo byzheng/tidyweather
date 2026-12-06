@@ -1,84 +1,129 @@
-test_that("sub-daily checking reports issues without modifying observations", {
-    times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + c(0, 900, 900, 2700)
-    weather <- data.frame(timestamp = times, temperature = c(10, NA, 12, 100),
-                        humidity = c(80, 75, 110, 70))
+test_that("independent checks and assertions work in pipelines", {
+    times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + c(0, 600, 1800)
+    weather <- data.frame(observed_at = times, air_temp = c(10, 11, 12))
+
+    expect_true(check_sub_daily_times(weather["observed_at"], timestamp = observed_at))
+    expect_true(check_sub_daily_temperature(weather, timestamp = observed_at,
+                                        temperature = air_temp))
+    expect_true(check_sub_daily(weather, timestamp = observed_at, temperature = air_temp))
+    result <- weather |>
+        assert_sub_daily_times(timestamp = observed_at) |>
+        assert_sub_daily_temperature(timestamp = observed_at, temperature = air_temp) |>
+        assert_sub_daily(timestamp = observed_at, temperature = air_temp)
+    expect_identical(result, weather)
+    expect_false(withVisible(assert_sub_daily_times(weather, observed_at))$visible)
+
+    grouped <- dplyr::group_by(dplyr::mutate(weather, site = "a"), site)
+    expect_identical(
+        assert_sub_daily(grouped, timestamp = tidyselect::all_of("observed_at"),
+                        temperature = tidyselect::starts_with("air_")),
+        grouped
+    )
+})
+
+test_that("timestamp checking uses inclusive interval bounds", {
+    start <- as.POSIXct("2021-06-21", tz = "UTC")
+    weather <- data.frame(timestamp = start + c(0, 600, 1800))
+    expect_true(check_sub_daily_times(weather))
+    expect_true(check_sub_daily_times(weather[3:1, , drop = FALSE]))
+
+    for (interval in c(599, 1201)) {
+        bad <- data.frame(timestamp = start + c(0, interval))
+        expect_match(check_sub_daily_times(bad), "unexpected sampling intervals")
+        expect_error(assert_sub_daily_times(bad), "unexpected sampling intervals")
+    }
+    expect_true(check_sub_daily_times(weather[1:2, , drop = FALSE], sampling_interval = 600))
+    expect_match(check_sub_daily_times(weather[1:2, , drop = FALSE], sampling_interval = 900),
+                 "unexpected sampling intervals")
+    expect_true(check_sub_daily_times(weather, sampling_interval = c(500, 1300)))
+})
+
+test_that("combined checking reports timestamp and temperature issues", {
+    start <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane")
+    weather <- data.frame(timestamp = start + c(0, 900, 900, 2700),
+                          temperature = c(10, NA, 12, 100))
     original <- weather
-    result <- check_sub_daily(
-        weather, c("temperature", "humidity"),
-        ranges = list(temperature = c(-50, 60),
-        humidity = c(0, 100))
-    )
-    expect_false(result$is_valid)
-    expect_equal(nrow(result$duplicate_timestamps), 2)
-    expect_equal(result$time_gaps$interval_seconds, 1800)
-    expect_equal(result$missing_values$column, "temperature")
-    expect_equal(result$extreme_values$column, c("temperature", "humidity"))
+    result <- check_sub_daily(weather, temperature_range = c(-50, 60))
+    expect_match(result, "duplicate timestamps")
+    expect_match(result, "unexpected sampling intervals")
+    expect_match(result, "missing temperature")
+    expect_match(result, "outside the allowed range")
     expect_identical(weather, original)
-    expect_identical(attr(result$time_gaps$start, "tzone"), "Australia/Brisbane")
-    expect_error(
-        check_sub_daily(
-            weather, c("temperature", "humidity"),
-            stop_on_error = TRUE), 
-        "duplicate_timestamps"
-    )
+    expect_error(assert_sub_daily(weather, temperature_range = c(-50, 60)),
+                 "duplicate timestamps")
+
+    expect_true(check_sub_daily_temperature(
+        transform(weather, temperature = c(10, 11, 12, 13))
+    ))
+    expect_match(check_sub_daily_times(weather), "duplicate timestamps")
 })
 
-test_that("sub-daily checking detects configured rates only across regular intervals", {
-    times <- as.POSIXct("2021-06-21", tz = "UTC") + c(0, 900, 1800, 3600, 4500)
-    weather <- data.frame(timestamp = times, temperature = c(10, 11, 15, 50, 51)) |>       
-        tibble::as_tibble()
-    result <- check_sub_daily(
-        weather, "temperature",
-        slope_limits = c(temperature = 0.003),
-        curvature_limits = c(temperature = 0.002)
-    )
-    expect_equal(result$rapid_changes$timestamp, rep(times[3], 2))
-    expect_equal(result$rapid_changes$metric, c("slope", "curvature"))
-    expect_equal(result$time_gaps$interval_seconds, 1800)
+test_that("temperature changes use only eligible observation pairs", {
+    start <- as.POSIXct("2021-06-21", tz = "UTC")
+    weather <- data.frame(timestamp = start + c(0, 600, 1800, 3600, 4200),
+                          temperature = c(10, 12, 18, 50, 51))
+    result <- check_sub_daily_temperature(weather, slope_limit = 0.003,
+                                          curvature_limit = 0.001)
+    expect_match(result, "2 temperature slopes")
+    expect_match(result, "1 temperature curvatures")
+    expect_match(check_sub_daily(weather, slope_limit = 0.003),
+                 "unexpected sampling intervals")
 
-    weather <- data.frame(timestamp = times[1:3], temperature = c(10, 11, 12))
-    expect_true(check_sub_daily(weather, "temperature")$is_valid)
-    weather$temperature[2] <- NA
-    expect_null(check_sub_daily(weather, "temperature",
-                                slope_limits = c(temperature = 0))$rapid_changes)
-    weather <- data.frame(
-        timestamp = times[c(1, 2, 2, 3)],
-        temperature = c(10, 20, 21, 30)
-    )
-    expect_null(check_sub_daily(weather, "temperature",
-                                slope_limits = c(temperature = 0))$rapid_changes)
+    weather <- data.frame(timestamp = start + c(0, 900, 1800),
+                          temperature = c(10, NA, 100))
+    result <- check_sub_daily_temperature(weather, slope_limit = 0)
+    expect_match(result, "missing temperature")
+    expect_false(grepl("slopes", result))
+    weather <- data.frame(timestamp = start + c(0, 900, 900, 1800),
+                          temperature = c(10, 20, 21, 100))
+    expect_true(check_sub_daily_temperature(weather, slope_limit = 0))
+    expect_error(assert_sub_daily_temperature(weather, temperature_range = c(0, 50)),
+                 "outside the allowed range")
 })
 
-test_that("daily minimum is checked against nautical dawn when requested", {
-    date <- as.Date("2021-06-21")
-    dawn <- sun_rise_set(
-        date, -27.5, 153, timezone = "Australia/Brisbane",
-        angle = 12
-    )
+test_that("temperature checking optionally compares minima with nautical dawn", {
+    dawn <- sun_rise_set(as.Date("2021-06-21"), -27.5, 153,
+                         timezone = "Australia/Brisbane", angle = 12)
     weather <- data.frame(timestamp = dawn + c(0, 900, 1800),
-                        temperature = c(10, 11, 12))
-    result <- check_sub_daily(weather, "temperature", temperature_col = "temperature",
-                            latitude = -27.5, longitude = 153, sunrise_tolerance = 1)
-    expect_true(result$is_valid)
+                          temperature = c(10, 11, 12))
+    expect_true(check_sub_daily_temperature(
+        weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 1
+    ))
     weather$temperature <- c(12, 11, 10)
-    result <- check_sub_daily(weather, "temperature", temperature_col = "temperature",
-                            latitude = -27.5, longitude = 153, sunrise_tolerance = 1)
-    expect_equal(result$sunrise_issues$difference_seconds, 1800)
-    expect_false(result$is_valid)
+    expect_match(check_sub_daily_temperature(
+        weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 1
+    ), "nautical dawn")
+    expect_error(assert_sub_daily_temperature(
+        weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 1
+    ), "nautical dawn")
+    weather$temperature <- c(10, 11, 10)
+    expect_true(check_sub_daily_temperature(
+        weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 1
+    ))
 })
 
-test_that("sub-daily checking validates configuration and timestamp input", {
+test_that("sub-daily checking distinguishes invalid data and configuration", {
     weather <- data.frame(timestamp = as.POSIXct("2021-06-21", tz = "UTC"),
-                        temperature = 10)
-    expect_error(check_sub_daily(weather, "missing"), "Missing required columns")
-    expect_error(check_sub_daily(weather, "temperature", sampling_interval = 0),
-                "sampling_interval")
-    expect_error(check_sub_daily(weather, "temperature",
-                                ranges = list(temperature = c(10, 0))), "ordered")
-    expect_error(check_sub_daily(weather, "temperature", slope_limits = c(other = 1)),
-                "key_cols")
-    expect_error(check_sub_daily(weather, "temperature", latitude = -27.5),
-                "supplied together")
+                          temperature = 10)
+    expect_match(check_sub_daily_times(data.frame()), "non-empty data frame")
+    expect_error(check_sub_daily_times(weather, timestamp = missing_column))
+    expect_error(check_sub_daily(weather, timestamp = timestamp, temperature = timestamp),
+                 "different column")
+    for (interval in list(0, c(1200, 600), c(600, NA), c(600, 86400))) {
+        expect_error(check_sub_daily_times(weather, sampling_interval = interval),
+                     "sampling_interval")
+    }
+    expect_error(check_sub_daily_temperature(weather, temperature_range = c(10, 0)),
+                 "ordered")
+    expect_error(check_sub_daily_temperature(weather, slope_limit = -1), "non-negative")
+    expect_error(check_sub_daily_temperature(weather, latitude = -27.5),
+                 "supplied together")
+
     weather$timestamp <- as.Date(weather$timestamp)
-    expect_error(check_sub_daily(weather, "temperature"), "POSIXct")
+    expect_match(check_sub_daily_times(weather), "POSIXct")
+    expect_error(assert_sub_daily_times(weather), "POSIXct")
+    weather$timestamp <- as.POSIXct("2021-06-21", tz = "UTC")
+    weather$temperature <- Inf
+    expect_match(check_sub_daily_temperature(weather), "finite")
+    expect_error(assert_sub_daily_temperature(weather), "finite")
 })
