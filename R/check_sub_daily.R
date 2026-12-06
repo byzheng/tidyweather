@@ -1,214 +1,209 @@
-#' Check sub-daily weather records for data quality issues
+#' Validate sub-daily temperature records
 #'
-#' Check timestamp continuity, duplicate timestamps, missing values, and
-#' optionally variable-specific ranges and rates of change. Observations are
-#' reported, not removed, changed, or filled.
+#' Check for duplicate timestamps, unexpected sampling intervals, missing
+#' temperatures, and optionally temperature extremes, rapid changes, and
+#' daily minima away from nautical dawn. Records are not changed or filled.
 #'
-#' @param data A non-empty data frame containing a `POSIXct` `timestamp`
-#'   column and numeric weather columns. Timestamps must not be missing.
-#' @param key_cols Character vector of weather column names to check.
-#' @param sampling_interval Expected interval between observations in seconds.
-#'   Defaults to 900 (15 minutes).
-#' @param ranges Named list of inclusive numeric bounds, such as
-#'   `list(temperature = c(-50, 60), humidity = c(0, 100))`. Only the
-#'   specified columns are checked.
-#' @param slope_limits,curvature_limits Optional named numeric vectors of
-#'   non-negative limits for each column. Slope is the change in value per
-#'   second; curvature is the difference between consecutive slopes. Only
-#'   consecutive, non-missing observations at the expected interval are used.
-#'   Observations at duplicate timestamps are excluded from these checks.
-#' @param temperature_col Optional name of a temperature column in `key_cols`.
-#'   When supplied with `latitude` and `longitude`, daily minima are compared
-#'   with nautical dawn. This check is meaningful only for suitably complete
-#'   temperature records.
-#' @param latitude,longitude Site coordinates for the optional dawn check.
+#' @param data A non-empty data frame containing timestamps and temperatures.
+#' @param timestamp,temperature <[`tidy-select`][dplyr::dplyr_tidy_select]>
+#'   Columns containing `POSIXct` timestamps and numeric temperatures,
+#'   respectively. Each selection must identify exactly one column. Defaults
+#'   to columns named `timestamp` and `temperature`.
+#' @param sampling_interval Expected interval in seconds, defaulting to 900
+#'   (15 minutes). It must be greater than zero and less than one day.
+#' @param temperature_range Optional inclusive numeric bounds for temperature.
+#' @param slope_limit,curvature_limit Optional non-negative limits. Slope is
+#'   the change in temperature per second; curvature is the difference
+#'   between consecutive slopes. Only consecutive, non-missing observations
+#'   at the expected interval are used. Observations at duplicate timestamps
+#'   are excluded from these checks.
+#' @param latitude,longitude Optional site coordinates. If both are supplied,
+#'   daily temperature minima are compared with nautical dawn. This check is
+#'   meaningful only for suitably complete temperature records.
 #' @param sunrise_tolerance Maximum difference in seconds between a daily
 #'   minimum and nautical dawn; defaults to 10800 (3 hours).
-#' @param stop_on_error If `TRUE`, stop when any quality issue is found.
-#' @return A list with `is_valid`, `time_gaps` (all unexpected intervals),
-#'   `duplicate_timestamps`, `missing_values`, `extreme_values`,
-#'   `rapid_changes`, and `sunrise_issues`. Components with no issues are
-#'   `NULL`. Times retain the input time zone.
+#' @return `check_sub_daily()` returns `TRUE` when valid, otherwise a single
+#'   diagnostic string. `assert_sub_daily()` returns `data` invisibly when
+#'   valid and stops with an error otherwise. Invalid configuration or column
+#'   selections raise errors in both functions.
 #' @examples
 #' times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:3 * 900
-#' weather <- data.frame(timestamp = times, temperature = c(12, 13, 14, 15),
-#'                       humidity = c(80, 78, 76, 74))
-#' check_sub_daily(weather, key_cols = c("temperature", "humidity"),
-#'                 ranges = list(humidity = c(0, 100)))
+#' weather <- data.frame(timestamp = times, temperature = c(12, 13, 14, 15))
+#' check_sub_daily(weather, temperature_range = c(-50, 60))
+#' weather |> assert_sub_daily() |> nrow()
 #' @export
-check_sub_daily <- function(
-    data, key_cols, sampling_interval = 900,
-    ranges = list(), slope_limits = NULL,
-    curvature_limits = NULL, temperature_col = NULL,
-    latitude = NULL, longitude = NULL,
-    sunrise_tolerance = 10800, stop_on_error = FALSE
-) {
-    if (!is.data.frame(data) || nrow(data) == 0) {
-        stop("data must be a non-empty data frame")
+check_sub_daily <- function(data, timestamp = "timestamp", temperature = "temperature",
+                            sampling_interval = 900, temperature_range = NULL,
+                            slope_limit = NULL, curvature_limit = NULL,
+                            latitude = NULL, longitude = NULL,
+                            sunrise_tolerance = 10800) {
+    if (!is.data.frame(data) || nrow(data) == 0L) {
+        return("data must be a non-empty data frame")
     }
-    if (!"timestamp" %in% names(data) || !inherits(data$timestamp, "POSIXct") ||
-        anyNA(data$timestamp) || any(!is.finite(as.numeric(data$timestamp)))) {
-        stop("timestamp must be a non-missing, finite POSIXct column")
+
+    time_column <- tidyselect::eval_select(rlang::enquo(timestamp), data,
+                                           allow_rename = FALSE)
+    temp_column <- tidyselect::eval_select(rlang::enquo(temperature), data,
+                                           allow_rename = FALSE)
+    if (length(time_column) != 1L || length(temp_column) != 1L ||
+        unname(time_column) == unname(temp_column)) {
+        stop("timestamp and temperature must each select a different column")
     }
-    if (!is.character(key_cols) || !length(key_cols) || anyNA(key_cols) ||
-        any(!nzchar(key_cols)) || anyDuplicated(key_cols) ||
-        "timestamp" %in% key_cols) {
-        stop("key_cols must contain unique weather column names")
+    times <- data[[unname(time_column)]]
+    values <- data[[unname(temp_column)]]
+    if (!inherits(times, "POSIXct") || anyNA(times) ||
+        any(!is.finite(as.numeric(times)))) {
+        return("timestamp must contain non-missing, finite POSIXct values")
     }
-    missing_cols <- setdiff(key_cols, names(data))
-    if (length(missing_cols)) {
-        stop("Missing required columns: ", paste(missing_cols, collapse = ", "))
+    if (!is.numeric(values) || !is.null(dim(values))) {
+        return("temperature must be a numeric column")
     }
-    if (any(!vapply(data[key_cols], is.numeric, logical(1)))) {
-        stop("weather columns in key_cols must be numeric")
-    }
-    if (any(vapply(data[key_cols], function(x) any(!is.finite(x) & !is.na(x)),
-                   logical(1)))) {
-        stop("non-missing weather values must be finite")
+    if (any(!is.finite(values) & !is.na(values))) {
+        return("non-missing temperatures must be finite")
     }
     if (!is.numeric(sampling_interval) || length(sampling_interval) != 1L ||
         !is.finite(sampling_interval) || sampling_interval <= 0 ||
         sampling_interval >= 86400) {
         stop("sampling_interval must be a positive number of seconds less than one day")
     }
-    if (!is.logical(stop_on_error) || length(stop_on_error) != 1L ||
-        is.na(stop_on_error)) {
-        stop("stop_on_error must be TRUE or FALSE")
+    if (!is.null(temperature_range) &&
+        (!is.numeric(temperature_range) || length(temperature_range) != 2L ||
+         any(!is.finite(temperature_range)) || temperature_range[1] > temperature_range[2])) {
+        stop("temperature_range must contain two finite, ordered numeric bounds")
     }
-    if (!is.list(ranges)) {
-        stop("ranges must be a named list")
-    }
-    check_names <- function(x, arg) {
-        if (length(x) && (is.null(names(x)) || anyNA(names(x)) ||
-            any(!nzchar(names(x))) || anyDuplicated(names(x)) ||
-            any(!names(x) %in% key_cols))) {
-            stop(arg, " must have unique names from key_cols")
+    for (limit in list(slope_limit = slope_limit, curvature_limit = curvature_limit,
+                       sunrise_tolerance = sunrise_tolerance)) {
+        if (!is.null(limit) && (!is.numeric(limit) || length(limit) != 1L ||
+            !is.finite(limit) || limit < 0)) {
+            stop("limits and sunrise_tolerance must be single non-negative finite numbers")
         }
     }
-    check_names(ranges, "ranges")
-    for (bounds in ranges) {
-        if (!is.numeric(bounds) || length(bounds) != 2L ||
-            any(!is.finite(bounds)) || bounds[1] > bounds[2]) {
-            stop("each range must contain two finite, ordered numeric bounds")
-        }
+    if (is.null(sunrise_tolerance)) {
+        stop("sunrise_tolerance must be a single non-negative finite number")
     }
-    for (arg in c("slope_limits", "curvature_limits")) {
-        limits <- get(arg)
-        if (!is.null(limits) && (!is.numeric(limits) ||
-            any(!is.finite(limits)) || any(limits < 0))) {
-            stop(arg, " must be a named numeric vector of non-negative limits")
-        }
-        check_names(limits, arg)
+    if (xor(is.null(latitude), is.null(longitude))) {
+        stop("latitude and longitude must be supplied together")
     }
-    if (!is.numeric(sunrise_tolerance) || length(sunrise_tolerance) != 1L ||
-        !is.finite(sunrise_tolerance) || sunrise_tolerance < 0) {
-        stop("sunrise_tolerance must be a non-negative number of seconds")
-    }
-    if (is.null(temperature_col)) {
-        if (!is.null(latitude) || !is.null(longitude)) {
-            stop("temperature_col, latitude and longitude must be supplied together")
-        }
-    } else {
-        if (!is.character(temperature_col) || length(temperature_col) != 1L ||
-            is.na(temperature_col) || !temperature_col %in% key_cols ||
-            is.null(latitude) || is.null(longitude)) {
-            stop("temperature_col must be in key_cols and supplied with latitude and longitude")
-        }
+    if (!is.null(latitude)) {
         latitude <- validate_latitude(latitude)
         longitude <- validate_longitude(longitude)
     }
 
-    timezone <- attr(data$timestamp, "tzone")
+    timezone <- attr(times, "tzone")
     if (is.null(timezone) || identical(timezone, "")) {
         timezone <- Sys.timezone()
     }
     if (!is.character(timezone) || length(timezone) != 1L ||
         is.na(timezone) || !timezone %in% OlsonNames()) {
-        stop("timestamp must have a valid Olson time zone")
+        return("timestamp must have a valid Olson time zone")
     }
-    data <- data[order(data$timestamp), , drop = FALSE]
-    timestamp <- data$timestamp
-    seconds <- as.numeric(timestamp)
 
+    order_time <- order(times)
+    times <- times[order_time]
+    values <- values[order_time]
+    issues <- c(
+        check_sub_daily_times(times, sampling_interval),
+        check_sub_daily_temperature(data, names(temp_column), times, values,
+                                    sampling_interval, temperature_range,
+                                    slope_limit, curvature_limit)
+    )
+    if (!is.null(latitude)) {
+        issues <- c(issues, check_sub_daily_sunrise(times, values, timezone,
+                                                   latitude, longitude,
+                                                   sunrise_tolerance))
+    }
+    if (length(issues)) paste(issues, collapse = "; ") else TRUE
+}
+
+#' @rdname check_sub_daily
+#' @export
+assert_sub_daily <- function(data, timestamp = "timestamp", temperature = "temperature",
+                             sampling_interval = 900, temperature_range = NULL,
+                             slope_limit = NULL, curvature_limit = NULL,
+                             latitude = NULL, longitude = NULL,
+                             sunrise_tolerance = 10800) {
+    result <- check_sub_daily(
+        data, timestamp = {{ timestamp }}, temperature = {{ temperature }},
+        sampling_interval = sampling_interval, temperature_range = temperature_range,
+        slope_limit = slope_limit, curvature_limit = curvature_limit,
+        latitude = latitude, longitude = longitude,
+        sunrise_tolerance = sunrise_tolerance
+    )
+    if (!isTRUE(result)) {
+        stop("Assertion on sub-daily weather data failed: ", result, call. = FALSE)
+    }
+    invisible(data)
+}
+
+check_sub_daily_times <- function(times, sampling_interval) {
+    seconds <- as.numeric(times)
     # Check duplicate timestamps and intervals between distinct observations.
     duplicated_time <- duplicated(seconds) | duplicated(seconds, fromLast = TRUE)
-    duplicate_timestamps <- if (any(duplicated_time)) {
-        data[duplicated_time, , drop = FALSE]
-    } else NULL
-    unique_time <- timestamp[!duplicated(seconds)]
-    intervals <- diff(as.numeric(unique_time))
-    bad_interval <- which(abs(intervals - sampling_interval) > 1e-7)
-    time_gaps <- if (length(bad_interval)) {
-        data.frame(start = unique_time[bad_interval],
-                   end = unique_time[bad_interval + 1L],
-                   interval_seconds = intervals[bad_interval])
-    } else NULL
+    intervals <- diff(seconds[!duplicated(seconds)])
+    bad_interval <- abs(intervals - sampling_interval) > 1e-7
+    issues <- character()
+    if (any(duplicated_time)) {
+        issues <- c(issues, paste0(sum(duplicated_time), " rows with duplicate timestamps"))
+    }
+    if (any(bad_interval)) {
+        issues <- c(issues, paste0(sum(bad_interval), " unexpected sampling intervals"))
+    }
+    issues
+}
 
-    missing_values <- check_missing_values(data, key_cols)
-
-    # Check the lower and upper boundary for each specified variable.
-    extreme_values <- lapply(names(ranges), function(column) {
-        value <- data[[column]]
-        index <- which(!is.na(value) &
-                       (value < ranges[[column]][1] | value > ranges[[column]][2]))
-        if (!length(index)) return(NULL)
-        data.frame(timestamp = timestamp[index], column = column, value = value[index])
-    })
-    extreme_values <- do.call(rbind, extreme_values)
-
-    # Calculate the slope and curvature from consecutive observations.
-    rapid_changes <- list()
-    for (column in union(names(slope_limits), names(curvature_limits))) {
-        value <- data[[column]]
-        valid_pair <- c(FALSE, diff(seconds) == sampling_interval) &
+check_sub_daily_temperature <- function(data, column, times, values,
+                                        sampling_interval, temperature_range,
+                                        slope_limit, curvature_limit) {
+    issues <- character()
+    missing <- check_missing_values(data, column)
+    if (!is.null(missing)) {
+        issues <- c(issues, paste0(missing$n_missing, " missing temperature values"))
+    }
+    # Check the lower and upper boundary.
+    if (!is.null(temperature_range)) {
+        extreme <- !is.na(values) &
+            (values < temperature_range[1] | values > temperature_range[2])
+        if (any(extreme)) {
+            issues <- c(issues, paste0(sum(extreme), " temperatures outside the allowed range"))
+        }
+    }
+    if (!is.null(slope_limit) || !is.null(curvature_limit)) {
+        # Calculate the slope and curvature from consecutive observations.
+        seconds <- as.numeric(times)
+        duplicated_time <- duplicated(seconds) | duplicated(seconds, fromLast = TRUE)
+        valid_pair <- c(FALSE, abs(diff(seconds) - sampling_interval) <= 1e-7) &
             !duplicated_time & !c(FALSE, head(duplicated_time, -1)) &
-            !is.na(value) & !c(TRUE, head(is.na(value), -1))
-        slope <- c(NA_real_, diff(value) / diff(seconds))
+            !is.na(values) & !c(TRUE, head(is.na(values), -1))
+        slope <- c(NA_real_, diff(values) / diff(seconds))
         slope[!valid_pair] <- NA_real_
         curvature <- c(NA_real_, diff(slope))
-        for (metric in c("slope", "curvature")) {
-            limit <- if (metric == "slope") slope_limits[column] else curvature_limits[column]
-            if (!length(limit) || is.na(limit)) next
-            measure <- if (metric == "slope") slope else curvature
-            index <- which(!is.na(measure) & abs(measure) > limit)
-            if (length(index)) {
-                rapid_changes[[length(rapid_changes) + 1L]] <- data.frame(
-                    timestamp = timestamp[index], column = column, metric = metric,
-                    value = value[index], change = measure[index], limit = unname(limit))
-            }
+        if (!is.null(slope_limit) && any(abs(slope) > slope_limit, na.rm = TRUE)) {
+            issues <- c(issues, paste0(sum(abs(slope) > slope_limit, na.rm = TRUE),
+                                       " temperature slopes exceed the limit"))
+        }
+        if (!is.null(curvature_limit) && any(abs(curvature) > curvature_limit, na.rm = TRUE)) {
+            issues <- c(issues, paste0(sum(abs(curvature) > curvature_limit, na.rm = TRUE),
+                                       " temperature curvatures exceed the limit"))
         }
     }
-    rapid_changes <- do.call(rbind, rapid_changes)
+    issues
+}
 
+check_sub_daily_sunrise <- function(times, values, timezone, latitude, longitude,
+                                    sunrise_tolerance) {
     # Check whether daily minimum temperature is around nautical dawn.
-    sunrise_issues <- NULL
-    if (!is.null(temperature_col)) {
-        dates <- as.Date(format(timestamp, "%Y-%m-%d", tz = timezone))
-        valid_dates <- unique(dates[!is.na(data[[temperature_col]])])
-        if (length(valid_dates)) {
-            dawn <- sun_rise_set(valid_dates, latitude, longitude, timezone = timezone,
-                                 angle = 12, flag = "rise")
-            issues <- lapply(seq_along(valid_dates), function(i) {
-                index <- which(dates == valid_dates[i] & !is.na(data[[temperature_col]]))
-                index <- index[data[[temperature_col]][index] == min(data[[temperature_col]][index])]
-                differences <- abs(seconds[index] - as.numeric(dawn[i]))
-                closest <- which.min(differences)
-                if (differences[closest] <= sunrise_tolerance) return(NULL)
-                data.frame(date = valid_dates[i], timestamp = timestamp[index[closest]],
-                           nautical_dawn = dawn[i], difference_seconds = differences[closest])
-            })
-            sunrise_issues <- do.call(rbind, issues)
-        }
-    }
-    result <- list(is_valid = is.null(time_gaps) && is.null(duplicate_timestamps) &&
-                       is.null(missing_values) && is.null(extreme_values) &&
-                       is.null(rapid_changes) && is.null(sunrise_issues),
-                   time_gaps = time_gaps, duplicate_timestamps = duplicate_timestamps,
-                   missing_values = missing_values, extreme_values = extreme_values,
-                   rapid_changes = rapid_changes, sunrise_issues = sunrise_issues)
-    if (!result$is_valid && stop_on_error) {
-        issues <- names(result)[-1L][!vapply(result[-1L], is.null, logical(1))]
-        stop("Sub-daily weather data quality issues found: ", paste(issues, collapse = ", "))
-    }
-    result
+    dates <- as.Date(format(times, "%Y-%m-%d", tz = timezone))
+    valid_dates <- unique(dates[!is.na(values)])
+    if (!length(valid_dates)) return(character())
+    dawn <- sun_rise_set(valid_dates, latitude, longitude, timezone = timezone,
+                         angle = 12, flag = "rise")
+    seconds <- as.numeric(times)
+    bad_days <- vapply(seq_along(valid_dates), function(i) {
+        index <- which(dates == valid_dates[i] & !is.na(values))
+        index <- index[values[index] == min(values[index])]
+        min(abs(seconds[index] - as.numeric(dawn[i]))) > sunrise_tolerance
+    }, logical(1))
+    if (any(bad_days)) {
+        paste0(sum(bad_days), " daily temperature minima away from nautical dawn")
+    } else character()
 }
