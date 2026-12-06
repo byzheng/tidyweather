@@ -1,88 +1,62 @@
-#' Validate sub-daily temperature records
+#' Validate sub-daily weather records
 #'
-#' Check for duplicate timestamps, unexpected sampling intervals, missing
-#' temperatures, and optionally temperature extremes, rapid changes, and
+#' Check timestamps and temperatures together or independently. Timestamp
+#' checks detect duplicates and unexpected sampling intervals. Temperature
+#' checks detect missing values and optionally extremes, rapid changes, and
 #' daily minima away from nautical dawn. Records are not changed or filled.
+#' Temperature-only checks require timestamps but do not report timestamp
+#' duplicates or unexpected intervals; use the timestamp check for those.
 #'
-#' @param data A non-empty data frame containing timestamps and temperatures.
+#' @param data A non-empty data frame containing timestamps and, except for
+#'   timestamp-only checks, temperatures.
 #' @param timestamp,temperature <[`tidy-select`][dplyr::dplyr_tidy_select]>
 #'   Columns containing `POSIXct` timestamps and numeric temperatures,
 #'   respectively. Each selection must identify exactly one column. Defaults
 #'   to columns named `timestamp` and `temperature`.
-#' @param sampling_interval Expected interval in seconds, defaulting to 900
-#'   (15 minutes). It must be greater than zero and less than one day.
+#' @param sampling_interval Inclusive minimum and maximum intervals in seconds,
+#'   defaulting to `c(600, 1200)` (10 to 20 minutes). Both bounds must be
+#'   positive and less than one day. A single number specifies an exact
+#'   interval.
 #' @param temperature_range Optional inclusive numeric bounds for temperature.
 #' @param slope_limit,curvature_limit Optional non-negative limits. Slope is
 #'   the change in temperature per second; curvature is the difference
 #'   between consecutive slopes. Only consecutive, non-missing observations
-#'   at the expected interval are used. Observations at duplicate timestamps
+#'   within the accepted interval are used. Observations at duplicate timestamps
 #'   are excluded from these checks.
 #' @param latitude,longitude Optional site coordinates. If both are supplied,
 #'   daily temperature minima are compared with nautical dawn. This check is
 #'   meaningful only for suitably complete temperature records.
 #' @param sunrise_tolerance Maximum difference in seconds between a daily
 #'   minimum and nautical dawn; defaults to 10800 (3 hours).
-#' @return `check_sub_daily()` returns `TRUE` when valid, otherwise a single
-#'   diagnostic string. `assert_sub_daily()` returns `data` invisibly when
-#'   valid and stops with an error otherwise. Invalid configuration or column
-#'   selections raise errors in both functions.
+#' @return The `check_` functions return `TRUE` when valid, otherwise a single
+#'   diagnostic string. The `assert_` functions return `data` invisibly when
+#'   valid and stop with an error otherwise. Invalid configuration or column
+#'   selections raise errors in both forms.
 #' @examples
 #' times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:3 * 900
 #' weather <- data.frame(timestamp = times, temperature = c(12, 13, 14, 15))
 #' check_sub_daily(weather, temperature_range = c(-50, 60))
+#' check_sub_daily_times(weather["timestamp"])
+#' check_sub_daily_temperature(weather, temperature_range = c(-50, 60))
 #' weather |> assert_sub_daily() |> nrow()
 #' @export
 check_sub_daily <- function(
     data, timestamp = "timestamp", temperature = "temperature",
-    sampling_interval = 900, temperature_range = NULL,
+    sampling_interval = c(600, 1200), temperature_range = NULL,
     slope_limit = NULL, curvature_limit = NULL,
     latitude = NULL, longitude = NULL,
     sunrise_tolerance = 10800
 ) {
-    if (!is.data.frame(data) || nrow(data) == 0L) {
-        return("data must be a non-empty data frame")
-    }
-
-    time_column <- tidyselect::eval_select(
-        rlang::enquo(timestamp), data,
-        allow_rename = FALSE
+    context <- sub_daily_context(
+        data, rlang::enquo(timestamp), rlang::enquo(temperature), sampling_interval
     )
-    temp_column <- tidyselect::eval_select(
-        rlang::enquo(temperature), data,
-        allow_rename = FALSE
-    )
-    if (length(time_column) != 1L || length(temp_column) != 1L ||
-        unname(time_column) == unname(temp_column)) {
-        stop("timestamp and temperature must each select a different column")
-    }
-    times <- data[[unname(time_column)]]
-    if (!inherits(times, "POSIXct") || anyNA(times) ||
-        any(!is.finite(as.numeric(times)))) {
-        return("timestamp must contain non-missing, finite POSIXct values")
-    }
-    if (!is.numeric(sampling_interval) || length(sampling_interval) != 1L ||
-        !is.finite(sampling_interval) || sampling_interval <= 0 ||
-        sampling_interval >= 86400) {
-        stop("sampling_interval must be a positive number of seconds less than one day")
-    }
-    timezone <- attr(times, "tzone")
-    if (is.null(timezone) || identical(timezone, "")) {
-        message("No time zone specified, using system time zone.")
-        timezone <- Sys.timezone()
-    }
-    if (!is.character(timezone) || length(timezone) != 1L ||
-        is.na(timezone) || !timezone %in% OlsonNames()) {
-        return("timestamp must have a valid Olson time zone")
-    }
-
-    order_time <- order(times)
-    times <- times[order_time]
+    if (is.character(context)) return(context)
     issues <- c(
-        check_sub_daily_times(times, sampling_interval),
-        check_sub_daily_temperature(
-            data, names(temp_column), times, order_time,
-            sampling_interval, temperature_range,
-            slope_limit, curvature_limit, timezone,
+        sub_daily_times_issues(context$times, context$sampling_interval),
+        sub_daily_temperature_issues(
+            data, context$temperature, context$times, context$order,
+            context$sampling_interval, temperature_range,
+            slope_limit, curvature_limit, context$timezone,
             latitude, longitude, sunrise_tolerance
         )
     )
@@ -93,7 +67,7 @@ check_sub_daily <- function(
 #' @export
 assert_sub_daily <- function(
     data, timestamp = "timestamp", temperature = "temperature",
-    sampling_interval = 900, temperature_range = NULL,
+    sampling_interval = c(600, 1200), temperature_range = NULL,
     slope_limit = NULL, curvature_limit = NULL,
     latitude = NULL, longitude = NULL,
     sunrise_tolerance = 10800
@@ -111,12 +85,122 @@ assert_sub_daily <- function(
     invisible(data)
 }
 
-check_sub_daily_times <- function(times, sampling_interval) {
+#' @rdname check_sub_daily
+#' @export
+check_sub_daily_times <- function(
+    data, timestamp = "timestamp", sampling_interval = c(600, 1200)
+) {
+    context <- sub_daily_context(data, rlang::enquo(timestamp), NULL, sampling_interval)
+    if (is.character(context)) return(context)
+    issues <- sub_daily_times_issues(context$times, context$sampling_interval)
+    if (length(issues)) paste(issues, collapse = "; ") else TRUE
+}
+
+#' @rdname check_sub_daily
+#' @export
+assert_sub_daily_times <- function(
+    data, timestamp = "timestamp", sampling_interval = c(600, 1200)
+) {
+    result <- check_sub_daily_times(
+        data, timestamp = {{ timestamp }}, sampling_interval = sampling_interval
+    )
+    if (!isTRUE(result)) {
+        stop("Assertion on sub-daily timestamps failed: ", result, call. = FALSE)
+    }
+    invisible(data)
+}
+
+#' @rdname check_sub_daily
+#' @export
+check_sub_daily_temperature <- function(
+    data, timestamp = "timestamp", temperature = "temperature",
+    sampling_interval = c(600, 1200), temperature_range = NULL,
+    slope_limit = NULL, curvature_limit = NULL,
+    latitude = NULL, longitude = NULL, sunrise_tolerance = 10800
+) {
+    context <- sub_daily_context(
+        data, rlang::enquo(timestamp), rlang::enquo(temperature), sampling_interval
+    )
+    if (is.character(context)) return(context)
+    issues <- sub_daily_temperature_issues(
+        data, context$temperature, context$times, context$order,
+        context$sampling_interval, temperature_range, slope_limit,
+        curvature_limit, context$timezone, latitude, longitude, sunrise_tolerance
+    )
+    if (length(issues)) paste(issues, collapse = "; ") else TRUE
+}
+
+#' @rdname check_sub_daily
+#' @export
+assert_sub_daily_temperature <- function(
+    data, timestamp = "timestamp", temperature = "temperature",
+    sampling_interval = c(600, 1200), temperature_range = NULL,
+    slope_limit = NULL, curvature_limit = NULL,
+    latitude = NULL, longitude = NULL, sunrise_tolerance = 10800
+) {
+    result <- check_sub_daily_temperature(
+        data, timestamp = {{ timestamp }}, temperature = {{ temperature }},
+        sampling_interval = sampling_interval, temperature_range = temperature_range,
+        slope_limit = slope_limit, curvature_limit = curvature_limit,
+        latitude = latitude, longitude = longitude,
+        sunrise_tolerance = sunrise_tolerance
+    )
+    if (!isTRUE(result)) {
+        stop("Assertion on sub-daily temperatures failed: ", result, call. = FALSE)
+    }
+    invisible(data)
+}
+
+sub_daily_context <- function(data, timestamp, temperature, sampling_interval) {
+    if (!is.data.frame(data) || nrow(data) == 0L) {
+        return("data must be a non-empty data frame")
+    }
+    time_column <- tidyselect::eval_select(timestamp, data, allow_rename = FALSE)
+    if (length(time_column) != 1L) {
+        stop("timestamp must select exactly one column")
+    }
+    temp_column <- NULL
+    if (!is.null(temperature)) {
+        temp_column <- tidyselect::eval_select(temperature, data, allow_rename = FALSE)
+        if (length(temp_column) != 1L || unname(time_column) == unname(temp_column)) {
+            stop("timestamp and temperature must each select a different column")
+        }
+    }
+    times <- data[[unname(time_column)]]
+    if (!inherits(times, "POSIXct") || anyNA(times) ||
+        any(!is.finite(as.numeric(times)))) {
+        return("timestamp must contain non-missing, finite POSIXct values")
+    }
+    if (!is.numeric(sampling_interval) || !length(sampling_interval) ||
+        length(sampling_interval) > 2L || any(!is.finite(sampling_interval)) ||
+        any(sampling_interval <= 0 | sampling_interval >= 86400) ||
+        (length(sampling_interval) == 2L && sampling_interval[1] > sampling_interval[2])) {
+        stop("sampling_interval must contain one interval or two ordered bounds in seconds, greater than zero and less than one day")
+    }
+    if (length(sampling_interval) == 1L) {
+        sampling_interval <- rep(sampling_interval, 2L)
+    }
+    timezone <- attr(times, "tzone")
+    if (is.null(timezone) || identical(timezone, "")) {
+        message("No time zone specified, using system time zone.")
+        timezone <- Sys.timezone()
+    }
+    if (!is.character(timezone) || length(timezone) != 1L ||
+        is.na(timezone) || !timezone %in% OlsonNames()) {
+        return("timestamp must have a valid Olson time zone")
+    }
+    order_time <- order(times)
+    list(times = times[order_time], order = order_time, timezone = timezone,
+        temperature = names(temp_column), sampling_interval = sampling_interval)
+}
+
+sub_daily_times_issues <- function(times, sampling_interval) {
     seconds <- as.numeric(times)
     # Check duplicate timestamps and intervals between distinct observations.
     duplicated_time <- duplicated(seconds) | duplicated(seconds, fromLast = TRUE)
     intervals <- diff(seconds[!duplicated(seconds)])
-    bad_interval <- abs(intervals - sampling_interval) > 1e-7
+    bad_interval <- intervals < sampling_interval[1] - 1e-7 |
+        intervals > sampling_interval[2] + 1e-7
     issues <- character()
     if (any(duplicated_time)) {
         issues <- c(issues, paste0(sum(duplicated_time), " rows with duplicate timestamps"))
@@ -127,7 +211,7 @@ check_sub_daily_times <- function(times, sampling_interval) {
     issues
 }
 
-check_sub_daily_temperature <- function(
+sub_daily_temperature_issues <- function(
     data, column, times, order_time,
     sampling_interval, temperature_range,
     slope_limit, curvature_limit, timezone,
@@ -180,7 +264,9 @@ check_sub_daily_temperature <- function(
         # Calculate the slope and curvature from consecutive observations.
         seconds <- as.numeric(times)
         duplicated_time <- duplicated(seconds) | duplicated(seconds, fromLast = TRUE)
-        valid_pair <- c(FALSE, abs(diff(seconds) - sampling_interval) <= 1e-7) &
+        intervals <- diff(seconds)
+        valid_pair <- c(FALSE, intervals >= sampling_interval[1] - 1e-7 &
+                                intervals <= sampling_interval[2] + 1e-7) &
             !duplicated_time & !c(FALSE, head(duplicated_time, -1)) &
             !is.na(values) & !c(TRUE, head(is.na(values), -1))
         slope <- c(NA_real_, diff(values) / diff(seconds))

@@ -3,13 +3,17 @@
 \name{check_sub_daily}
 \alias{check_sub_daily}
 \alias{assert_sub_daily}
-\title{Validate sub-daily temperature records}
+\alias{check_sub_daily_times}
+\alias{assert_sub_daily_times}
+\alias{check_sub_daily_temperature}
+\alias{assert_sub_daily_temperature}
+\title{Validate sub-daily weather records}
 \usage{
 check_sub_daily(
   data,
   timestamp = "timestamp",
   temperature = "temperature",
-  sampling_interval = 900,
+  sampling_interval = c(600, 1200),
   temperature_range = NULL,
   slope_limit = NULL,
   curvature_limit = NULL,
@@ -22,7 +26,45 @@ assert_sub_daily(
   data,
   timestamp = "timestamp",
   temperature = "temperature",
-  sampling_interval = 900,
+  sampling_interval = c(600, 1200),
+  temperature_range = NULL,
+  slope_limit = NULL,
+  curvature_limit = NULL,
+  latitude = NULL,
+  longitude = NULL,
+  sunrise_tolerance = 10800
+)
+
+check_sub_daily_times(
+  data,
+  timestamp = "timestamp",
+  sampling_interval = c(600, 1200)
+)
+
+assert_sub_daily_times(
+  data,
+  timestamp = "timestamp",
+  sampling_interval = c(600, 1200)
+)
+
+check_sub_daily_temperature(
+  data,
+  timestamp = "timestamp",
+  temperature = "temperature",
+  sampling_interval = c(600, 1200),
+  temperature_range = NULL,
+  slope_limit = NULL,
+  curvature_limit = NULL,
+  latitude = NULL,
+  longitude = NULL,
+  sunrise_tolerance = 10800
+)
+
+assert_sub_daily_temperature(
+  data,
+  timestamp = "timestamp",
+  temperature = "temperature",
+  sampling_interval = c(600, 1200),
   temperature_range = NULL,
   slope_limit = NULL,
   curvature_limit = NULL,
@@ -32,22 +74,25 @@ assert_sub_daily(
 )
 }
 \arguments{
-\item{data}{A non-empty data frame containing timestamps and temperatures.}
+\item{data}{A non-empty data frame containing timestamps and, except for
+timestamp-only checks, temperatures.}
 
 \item{timestamp, temperature}{<\code{\link[dplyr:dplyr_tidy_select]{tidy-select}}>
 Columns containing \code{POSIXct} timestamps and numeric temperatures,
 respectively. Each selection must identify exactly one column. Defaults
 to columns named \code{timestamp} and \code{temperature}.}
 
-\item{sampling_interval}{Expected interval in seconds, defaulting to 900
-(15 minutes). It must be greater than zero and less than one day.}
+\item{sampling_interval}{Inclusive minimum and maximum intervals in seconds,
+defaulting to \code{c(600, 1200)} (10 to 20 minutes). Both bounds must be
+positive and less than one day. A single number specifies an exact
+interval.}
 
 \item{temperature_range}{Optional inclusive numeric bounds for temperature.}
 
 \item{slope_limit, curvature_limit}{Optional non-negative limits. Slope is
 the change in temperature per second; curvature is the difference
 between consecutive slopes. Only consecutive, non-missing observations
-at the expected interval are used. Observations at duplicate timestamps
+within the accepted interval are used. Observations at duplicate timestamps
 are excluded from these checks.}
 
 \item{latitude, longitude}{Optional site coordinates. If both are supplied,
@@ -58,19 +103,24 @@ meaningful only for suitably complete temperature records.}
 minimum and nautical dawn; defaults to 10800 (3 hours).}
 }
 \value{
-\code{check_sub_daily()} returns \code{TRUE} when valid, otherwise a single
-diagnostic string. \code{assert_sub_daily()} returns \code{data} invisibly when
-valid and stops with an error otherwise. Invalid configuration or column
-selections raise errors in both functions.
+The \code{check_} functions return \code{TRUE} when valid, otherwise a single
+diagnostic string. The \code{assert_} functions return \code{data} invisibly when
+valid and stop with an error otherwise. Invalid configuration or column
+selections raise errors in both forms.
 }
 \description{
-Check for duplicate timestamps, unexpected sampling intervals, missing
-temperatures, and optionally temperature extremes, rapid changes, and
+Check timestamps and temperatures together or independently. Timestamp
+checks detect duplicates and unexpected sampling intervals. Temperature
+checks detect missing values and optionally extremes, rapid changes, and
 daily minima away from nautical dawn. Records are not changed or filled.
+Temperature-only checks require timestamps but do not report timestamp
+duplicates or unexpected intervals; use the timestamp check for those.
 }
 \examples{
 times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:3 * 900
 weather <- data.frame(timestamp = times, temperature = c(12, 13, 14, 15))
 check_sub_daily(weather, temperature_range = c(-50, 60))
+check_sub_daily_times(weather["timestamp"])
+check_sub_daily_temperature(weather, temperature_range = c(-50, 60))
 weather |> assert_sub_daily() |> nrow()
 }
