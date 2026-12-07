@@ -1,13 +1,13 @@
 #' Interpolate gaps in station temperature observations
 #'
-#' Fill missing temperatures only between valid observations no more than
+#' Fill gaps only between observations no more than
 #' `max_gap` hours apart. Elapsed seconds are used for intervals, including
 #' across daylight saving time transitions. Missing or non-finite timestamps
-#' and duplicate timestamps are errors.
+#' or temperatures, and duplicate timestamps, are errors.
 #'
-#' With `regular = FALSE`, all original timestamps and valid temperatures
+#' With `regular = FALSE`, all original timestamps and temperatures
 #' are retained. Within eligible gaps, missing timestamps are generated at
-#' multiples of the interval from the preceding valid observation. A candidate
+#' multiples of the interval from the preceding observation. A candidate
 #' within 5% of an interval of an existing timestamp is not inserted.
 #'
 #' With `regular = TRUE`, the grid starts at the earliest input timestamp and
@@ -23,10 +23,10 @@
 #' Fewer than two timestamps require no interval.
 #'
 #' @param x A vector of finite, non-missing `POSIXct` timestamps.
-#' @param y Numeric temperatures, with `NA` for missing observations.
+#' @param y Numeric, finite, non-missing temperatures.
 #' @param interval A positive interval such as `"15 min"` or `"1 hour"`,
 #'   or `NULL` to estimate it. Seconds, minutes, hours, and days are supported.
-#' @param max_gap Maximum elapsed time in hours between bounding valid
+#' @param max_gap Maximum elapsed time in hours between bounding
 #'   temperatures for interpolation. Defaults to 3.
 #' @param method `"linear"` or `"spline"`. The spline uses a monotone cubic
 #'   interpolation within each connected segment, falling back to linear for
@@ -35,8 +35,9 @@
 #'   original timestamps and insert eligible missing timestamps.
 #'
 #' @return A data frame sorted by time, with `x` in the input time zone, `y`,
-#'   and logical `interpolated`. Missing values and exact original observations
-#'   have `interpolated = FALSE`. No extrapolation is performed.
+#'   and logical `interpolated`. Grid values in gaps exceeding `max_gap` are
+#'   `NA`. Missing values and exact original observations have
+#'   `interpolated = FALSE`. No extrapolation is performed.
 #' @examples
 #' times <- as.POSIXct("2021-06-21 00:00:00", tz = "Australia/Brisbane") +
 #'   c(0, 900, 2700, 3600)
@@ -57,8 +58,8 @@ interpolate_temperature <- function(x, y, interval = NULL, max_gap = 3,
     if (any(!is.finite(times))) {
         stop("x must contain finite, non-missing timestamps")
     }
-    if (any(!is.finite(y) & !is.na(y))) {
-        stop("non-missing temperatures must be finite")
+    if (any(!is.finite(y))) {
+        stop("y must contain finite, non-missing temperatures")
     }
     if (!is.numeric(max_gap) || length(max_gap) != 1L ||
         !is.finite(max_gap) || max_gap < 0) {
@@ -115,19 +116,16 @@ interpolate_temperature <- function(x, y, interval = NULL, max_gap = 3,
     }
 
     output_times <- times
-    valid <- which(!is.na(y))
     if (length(times) >= 2L && regular) {
         output_times <- seq(times[1L], times[length(times)], by = interval_seconds)
-    } else if (length(valid) >= 2L && !regular) {
-        left <- valid[-length(valid)]
-        right <- valid[-1L]
-        gaps <- times[right] - times[left]
+    } else if (length(times) >= 2L && !regular) {
+        gaps <- diff(times)
         tolerance <- interval_seconds * 0.05
         eligible <- which(gaps <= max_gap * 3600 &
                         gaps > interval_seconds + tolerance)
         inserted <- lapply(eligible, function(i) {
             count <- ceiling((gaps[i] - tolerance) / interval_seconds) - 1
-            candidates <- times[left[i]] + seq_len(count) * interval_seconds
+            candidates <- times[i] + seq_len(count) * interval_seconds
             before <- findInterval(candidates, times)
             after <- pmin(before + 1L, length(times))
             keep <- (candidates - times[before] > tolerance) &
@@ -141,35 +139,33 @@ interpolate_temperature <- function(x, y, interval = NULL, max_gap = 3,
     result <- rep(NA_real_, length(output_times))
     result[!is.na(original)] <- y[original[!is.na(original)]]
     estimated <- rep(FALSE, length(output_times))
-    if (length(valid) >= 2L) {
-        valid_times <- times[valid]
-        valid_y <- y[valid]
-        left <- findInterval(output_times, valid_times)
-        candidates <- which(is.na(result) & left > 0L & left < length(valid))
+    if (length(times) >= 2L) {
+        left <- findInterval(output_times, times)
+        candidates <- which(is.na(original) & left > 0L & left < length(times))
         if (length(candidates)) {
             index <- left[candidates]
-            eligible <- valid_times[index + 1L] - valid_times[index] <= max_gap * 3600
+            eligible <- times[index + 1L] - times[index] <= max_gap * 3600
             candidates <- candidates[eligible]
             index <- index[eligible]
             if (length(candidates)) {
                 if (method == "linear") {
-                    fraction <- (output_times[candidates] - valid_times[index]) /
-                        (valid_times[index + 1L] - valid_times[index])
-                    result[candidates] <- valid_y[index] +
-                        fraction * (valid_y[index + 1L] - valid_y[index])
+                    fraction <- (output_times[candidates] - times[index]) /
+                        (times[index + 1L] - times[index])
+                    result[candidates] <- y[index] +
+                        fraction * (y[index + 1L] - y[index])
                 } else {
-                    segment <- cumsum(c(1L, diff(valid_times) > max_gap * 3600))
+                    segment <- cumsum(c(1L, diff(times) > max_gap * 3600))
                     for (group in unique(segment[index])) {
                         observations <- which(segment == group)
                         targets <- candidates[segment[index] == group]
                         if (length(observations) == 2L) {
                             result[targets] <- stats::approx(
-                                valid_times[observations], valid_y[observations],
+                                times[observations], y[observations],
                                 xout = output_times[targets]
                             )$y
                         } else {
                             interpolate <- stats::splinefun(
-                                valid_times[observations], valid_y[observations],
+                                times[observations], y[observations],
                                 method = "monoH.FC"
                             )
                             result[targets] <- interpolate(output_times[targets])

@@ -16,12 +16,12 @@ interpolate_temperature(
 \arguments{
 \item{x}{A vector of finite, non-missing \code{POSIXct} timestamps.}
 
-\item{y}{Numeric temperatures, with \code{NA} for missing observations.}
+\item{y}{Numeric, finite, non-missing temperatures.}
 
 \item{interval}{A positive interval such as \code{"15 min"} or \code{"1 hour"},
 or \code{NULL} to estimate it. Seconds, minutes, hours, and days are supported.}
 
-\item{max_gap}{Maximum elapsed time in hours between bounding valid
+\item{max_gap}{Maximum elapsed time in hours between bounding
 temperatures for interpolation. Defaults to 3.}
 
 \item{method}{\code{"linear"} or \code{"spline"}. The spline uses a monotone cubic
@@ -33,19 +33,20 @@ original timestamps and insert eligible missing timestamps.}
 }
 \value{
 A data frame sorted by time, with \code{x} in the input time zone, \code{y},
-and logical \code{interpolated}. Missing values and exact original observations
-have \code{interpolated = FALSE}. No extrapolation is performed.
+and logical \code{interpolated}. Grid values in gaps exceeding \code{max_gap} are
+\code{NA}. Missing values and exact original observations have
+\code{interpolated = FALSE}. No extrapolation is performed.
 }
 \description{
-Fill missing temperatures only between valid observations no more than
+Fill gaps only between observations no more than
 \code{max_gap} hours apart. Elapsed seconds are used for intervals, including
 across daylight saving time transitions. Missing or non-finite timestamps
-and duplicate timestamps are errors.
+or temperatures, and duplicate timestamps, are errors.
 }
 \details{
-With \code{regular = FALSE}, all original timestamps and valid temperatures
+With \code{regular = FALSE}, all original timestamps and temperatures
 are retained. Within eligible gaps, missing timestamps are generated at
-multiples of the interval from the preceding valid observation. A candidate
+multiples of the interval from the preceding observation. A candidate
 within 5\% of an interval of an existing timestamp is not inserted.
 
 With \code{regular = TRUE}, the grid starts at the earliest input timestamp and
