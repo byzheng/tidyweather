@@ -22,6 +22,18 @@
 #' when the usual interval is not represented; supply `interval` in that case.
 #' Fewer than two timestamps require no interval.
 #'
+#' `interpolate_temperature()` accepts a data frame and processes each group
+#' independently. It preserves grouping and other columns at exact original
+#' timestamps; other columns are `NA` for new timestamps. In regular mode,
+#' shifted original rows are not retained. The input must not already have an
+#' `interpolated` column, and the selected columns cannot be grouping columns.
+#' `interpolate_temperature_vec()` provides the same calculation for vectors.
+#'
+#' @param data A data frame, optionally grouped with [dplyr::group_by()].
+#' @param timestamp,temperature <[`tidy-select`][dplyr::dplyr_tidy_select]>
+#'   Columns containing timestamps and temperatures. Each must select exactly
+#'   one different, non-grouping column. Defaults to `timestamp` and
+#'   `temperature`.
 #' @param x A vector of finite, non-missing `POSIXct` timestamps.
 #' @param y Numeric, finite, non-missing temperatures.
 #' @param interval A positive interval such as `"15 min"` or `"1 hour"`,
@@ -34,20 +46,68 @@
 #' @param regular If `TRUE`, return a regular grid; otherwise retain the
 #'   original timestamps and insert eligible missing timestamps.
 #'
-#' @return A data frame sorted by time, with `x` in the input time zone, `y`,
-#'   and logical `interpolated`. Grid values in gaps exceeding `max_gap` are
-#'   `NA`. Missing values and exact original observations have
+#' @return `interpolate_temperature()` returns a data frame containing the
+#'   input columns and logical `interpolated`, sorted by time within each
+#'   group. `interpolate_temperature_vec()` returns a data frame with `x` in
+#'   the input time zone, `y`, and `interpolated`. Grid values in gaps exceeding
+#'   `max_gap` are `NA`. Missing values and exact original observations have
 #'   `interpolated = FALSE`. No extrapolation is performed.
 #' @examples
 #' times <- as.POSIXct("2021-06-21 00:00:00", tz = "Australia/Brisbane") +
 #'   c(0, 900, 2700, 3600)
 #' temperatures <- c(3, 2, 0, 1)
-#' interpolate_temperature(times, temperatures)
-#' interpolate_temperature(times, temperatures, interval = "15 min",
-#'                         regular = TRUE)
+#' interpolate_temperature_vec(times, temperatures)
+#' interpolate_temperature_vec(times, temperatures, interval = "15 min",
+#'                             regular = TRUE)
+#'
+#' weather <- data.frame(site = rep(c("A", "B"), each = 4),
+#'                       timestamp = rep(times, 2),
+#'                       temperature = rep(temperatures, 2))
+#' weather |>
+#'   dplyr::group_by(site) |>
+#'   interpolate_temperature(interval = "15 min")
 #' @export
-interpolate_temperature <- function(x, y, interval = NULL, max_gap = 3,
-                                    method = "linear", regular = FALSE) {
+interpolate_temperature <- function(data, timestamp = "timestamp",
+                                    temperature = "temperature", interval = NULL,
+                                    max_gap = 3, method = "linear", regular = FALSE) {
+    if (!is.data.frame(data)) {
+        stop("data must be a data frame")
+    }
+    if ("interpolated" %in% names(data)) {
+        stop("data must not already contain an interpolated column")
+    }
+    time_column <- tidyselect::eval_select(rlang::enquo(timestamp), data,
+                                           allow_rename = FALSE)
+    temp_column <- tidyselect::eval_select(rlang::enquo(temperature), data,
+                                           allow_rename = FALSE)
+    if (length(time_column) != 1L || length(temp_column) != 1L ||
+        unname(time_column) == unname(temp_column)) {
+        stop("timestamp and temperature must each select a different column")
+    }
+    time_column <- names(time_column)
+    temp_column <- names(temp_column)
+    if (any(c(time_column, temp_column) %in% dplyr::group_vars(data))) {
+        stop("timestamp and temperature must not be grouping columns")
+    }
+
+    dplyr::group_modify(data, function(.x, .y) {
+        result <- interpolate_temperature_vec(
+            .x[[time_column]], .x[[temp_column]], interval = interval,
+            max_gap = max_gap, method = method, regular = regular
+        )
+        rows <- match(result$x, .x[[time_column]])
+        output <- .x[rows, , drop = FALSE]
+        output[[time_column]] <- result$x
+        output[[temp_column]] <- result$y
+        output$interpolated <- result$interpolated
+        output
+    })
+}
+
+#' @rdname interpolate_temperature
+#' @export
+interpolate_temperature_vec <- function(x, y, interval = NULL, max_gap = 3,
+                                        method = "linear", regular = FALSE) {
     if (!inherits(x, "POSIXct")) {
         stop("x must be a POSIXct vector")
     }

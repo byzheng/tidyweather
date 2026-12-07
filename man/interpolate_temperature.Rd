@@ -2,9 +2,20 @@
 % Please edit documentation in R/interpolate_temperature.R
 \name{interpolate_temperature}
 \alias{interpolate_temperature}
+\alias{interpolate_temperature_vec}
 \title{Interpolate gaps in station temperature observations}
 \usage{
 interpolate_temperature(
+  data,
+  timestamp = "timestamp",
+  temperature = "temperature",
+  interval = NULL,
+  max_gap = 3,
+  method = "linear",
+  regular = FALSE
+)
+
+interpolate_temperature_vec(
   x,
   y,
   interval = NULL,
@@ -14,9 +25,12 @@ interpolate_temperature(
 )
 }
 \arguments{
-\item{x}{A vector of finite, non-missing \code{POSIXct} timestamps.}
+\item{data}{A data frame, optionally grouped with \code{\link[dplyr:group_by]{dplyr::group_by()}}.}
 
-\item{y}{Numeric, finite, non-missing temperatures.}
+\item{timestamp, temperature}{<\code{\link[dplyr:dplyr_tidy_select]{tidy-select}}>
+Columns containing timestamps and temperatures. Each must select exactly
+one different, non-grouping column. Defaults to \code{timestamp} and
+\code{temperature}.}
 
 \item{interval}{A positive interval such as \code{"15 min"} or \code{"1 hour"},
 or \code{NULL} to estimate it. Seconds, minutes, hours, and days are supported.}
@@ -30,11 +44,17 @@ two observations.}
 
 \item{regular}{If \code{TRUE}, return a regular grid; otherwise retain the
 original timestamps and insert eligible missing timestamps.}
+
+\item{x}{A vector of finite, non-missing \code{POSIXct} timestamps.}
+
+\item{y}{Numeric, finite, non-missing temperatures.}
 }
 \value{
-A data frame sorted by time, with \code{x} in the input time zone, \code{y},
-and logical \code{interpolated}. Grid values in gaps exceeding \code{max_gap} are
-\code{NA}. Missing values and exact original observations have
+\code{interpolate_temperature()} returns a data frame containing the
+input columns and logical \code{interpolated}, sorted by time within each
+group. \code{interpolate_temperature_vec()} returns a data frame with \code{x} in
+the input time zone, \code{y}, and \code{interpolated}. Grid values in gaps exceeding
+\code{max_gap} are \code{NA}. Missing values and exact original observations have
 \code{interpolated = FALSE}. No extrapolation is performed.
 }
 \description{
@@ -60,12 +80,26 @@ the shortest cluster in a tie. Its median is snapped to a standard 5, 10,
 15, 30, or 60 minute interval when within 1\%. Detection can be unreliable
 when the usual interval is not represented; supply \code{interval} in that case.
 Fewer than two timestamps require no interval.
+
+\code{interpolate_temperature()} accepts a data frame and processes each group
+independently. It preserves grouping and other columns at exact original
+timestamps; other columns are \code{NA} for new timestamps. In regular mode,
+shifted original rows are not retained. The input must not already have an
+\code{interpolated} column, and the selected columns cannot be grouping columns.
+\code{interpolate_temperature_vec()} provides the same calculation for vectors.
 }
 \examples{
 times <- as.POSIXct("2021-06-21 00:00:00", tz = "Australia/Brisbane") +
   c(0, 900, 2700, 3600)
 temperatures <- c(3, 2, 0, 1)
-interpolate_temperature(times, temperatures)
-interpolate_temperature(times, temperatures, interval = "15 min",
-                        regular = TRUE)
+interpolate_temperature_vec(times, temperatures)
+interpolate_temperature_vec(times, temperatures, interval = "15 min",
+                            regular = TRUE)
+
+weather <- data.frame(site = rep(c("A", "B"), each = 4),
+                      timestamp = rep(times, 2),
+                      temperature = rep(temperatures, 2))
+weather |>
+  dplyr::group_by(site) |>
+  interpolate_temperature(interval = "15 min")
 }
