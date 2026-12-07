@@ -31,6 +31,8 @@
   : Return a y value from a linear interpolation function
 - [`last_frost_day()`](https://tidyweather.bangyou.me/reference/last_frost_day.md)
   : Calculate the last frost day
+- [`minimum_temperature()`](https://tidyweather.bangyou.me/reference/minimum_temperature.md)
+  : Daily minimum temperature from sub-daily records
 - [`number_frost_day()`](https://tidyweather.bangyou.me/reference/number_frost_day.md)
   : Calculate the number of frost days
 - [`read_weather()`](https://tidyweather.bangyou.me/reference/read_weather.md)
