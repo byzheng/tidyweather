@@ -24,6 +24,12 @@ install.packages('tidyweather')
 remotes::install_github('byzheng/tidyweather')
 ```
 
+## Sub-daily weather
+
+For a workflow covering quality checks and temperature interpolation by
+site, see
+[`vignette("sub-daily-weather", package = "tidyweather")`](https://tidyweather.bangyou.me/articles/sub-daily-weather.md).
+
 ## Configuration
 
 The `tidyweather` package provides a flexible options system to

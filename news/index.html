@@ -22,6 +22,10 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item dropdown">
+  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/sub-daily-weather.html">Checking and interpolating sub-daily weather records</a></li>
+  </ul></li>
 <li class="active nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -76,6 +80,8 @@
 <h2 class="pkg-version" data-toc-text="0.3.6" id="tidyweather-036">tidyweather 0.3.6<a class="anchor" aria-label="anchor" href="#tidyweather-036"></a></h2>
 <ul><li>Require that latitude and longitude vectors contain exactly one unique value.</li>
 <li>Add check_sub_daily function to perform quality checks on sub-daily weather data</li>
+<li>Add grouped data-frame and vector interfaces, interpolate_temperature and interpolate_temperature_vec, to fill eligible gaps while preserving station observations.</li>
+<li>Add a vignette on checking and interpolating sub-daily weather records.</li>
 </ul></div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>

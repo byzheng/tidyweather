@@ -2,6 +2,8 @@
 <url><loc>https://tidyweather.bangyou.me/404.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/CODE_OF_CONDUCT.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/LICENSE-text.html</loc></url>
+<url><loc>https://tidyweather.bangyou.me/articles/index.html</loc></url>
+<url><loc>https://tidyweather.bangyou.me/articles/sub-daily-weather.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/authors.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/index.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/news/index.html</loc></url>
@@ -16,6 +18,7 @@
 <url><loc>https://tidyweather.bangyou.me/reference/index.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/reference/interpolate_3hr.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/reference/interpolate_hourly_sin_pp_adjusted.html</loc></url>
+<url><loc>https://tidyweather.bangyou.me/reference/interpolate_temperature.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/reference/interpolation_function.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/reference/last_frost_day.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/reference/number_frost_day.html</loc></url>

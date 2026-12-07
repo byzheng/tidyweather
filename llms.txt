@@ -24,6 +24,12 @@ install.packages('tidyweather')
 remotes::install_github('byzheng/tidyweather')
 ```
 
+## Sub-daily weather
+
+For a workflow covering quality checks and temperature interpolation by
+site, see
+[`vignette("sub-daily-weather", package = "tidyweather")`](https://tidyweather.bangyou.me/articles/sub-daily-weather.md).
+
 ## Configuration
 
 The `tidyweather` package provides a flexible options system to
@@ -102,6 +108,9 @@ and Innovation.
 - [`interpolate_hourly_sin_pp_adjusted()`](https://tidyweather.bangyou.me/reference/interpolate_hourly_sin_pp_adjusted.md)
   : Interpolate Hourly Temperature Values using APSIM
   HourlySinPpAdjusted.
+- [`interpolate_temperature()`](https://tidyweather.bangyou.me/reference/interpolate_temperature.md)
+  [`interpolate_temperature_vec()`](https://tidyweather.bangyou.me/reference/interpolate_temperature.md)
+  : Interpolate gaps in station temperature observations
 - [`interpolation_function()`](https://tidyweather.bangyou.me/reference/interpolation_function.md)
   : Return a y value from a linear interpolation function
 - [`last_frost_day()`](https://tidyweather.bangyou.me/reference/last_frost_day.md)
@@ -130,3 +139,9 @@ and Innovation.
 - [`write_weather()`](https://tidyweather.bangyou.me/reference/write_weather.md)
   : Write weather data to file
 
+# Articles
+
+### All vignettes
+
+- [Checking and interpolating sub-daily weather
+  records](https://tidyweather.bangyou.me/articles/sub-daily-weather.md):

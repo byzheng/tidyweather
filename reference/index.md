@@ -24,6 +24,9 @@
 - [`interpolate_hourly_sin_pp_adjusted()`](https://tidyweather.bangyou.me/reference/interpolate_hourly_sin_pp_adjusted.md)
   : Interpolate Hourly Temperature Values using APSIM
   HourlySinPpAdjusted.
+- [`interpolate_temperature()`](https://tidyweather.bangyou.me/reference/interpolate_temperature.md)
+  [`interpolate_temperature_vec()`](https://tidyweather.bangyou.me/reference/interpolate_temperature.md)
+  : Interpolate gaps in station temperature observations
 - [`interpolation_function()`](https://tidyweather.bangyou.me/reference/interpolation_function.md)
   : Return a y value from a linear interpolation function
 - [`last_frost_day()`](https://tidyweather.bangyou.me/reference/last_frost_day.md)

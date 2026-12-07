@@ -58,3 +58,8 @@ CRAN release: 2026-11-05
   value.
 - Add check_sub_daily function to perform quality checks on sub-daily
   weather data
+- Add grouped data-frame and vector interfaces, interpolate_temperature
+  and interpolate_temperature_vec, to fill eligible gaps while
+  preserving station observations.
+- Add a vignette on checking and interpolating sub-daily weather
+  records.
