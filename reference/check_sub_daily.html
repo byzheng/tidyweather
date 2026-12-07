@@ -167,9 +167,12 @@ skipped.</p></dd>
 
 
 <dt id="arg-latitude-longitude">latitude, longitude<a class="anchor" aria-label="anchor" href="#arg-latitude-longitude"></a></dt>
-<dd><p>Optional site coordinates. If both are supplied,
-daily temperature minima are compared with nautical dawn. This check is
-meaningful only for suitably complete temperature records.</p></dd>
+<dd><p>Optional site coordinates, as numeric values or
+expressions evaluated in <code>data</code>, such as column names. Each must contain
+exactly one unique finite value per group. Use <code>.env</code> to refer explicitly
+to a value outside <code>data</code> when a column has the same name. If both are
+supplied, daily temperature minima are compared with nautical dawn. This
+check is meaningful only for suitably complete temperature records.</p></dd>
 
 
 <dt id="arg-sunrise-tolerance">sunrise_tolerance<a class="anchor" aria-label="anchor" href="#arg-sunrise-tolerance"></a></dt>
@@ -216,6 +219,19 @@ propagated.</p>
 <span class="r-in"><span>  <span class="fu">assert_sub_daily_times</span><span class="op">(</span>timestamp <span class="op">=</span> <span class="va">observed_at</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
 <span class="r-in"><span>  <span class="fu">assert_sub_daily_temperature</span><span class="op">(</span>timestamp <span class="op">=</span> <span class="va">observed_at</span>, temperature <span class="op">=</span> <span class="va">air_temp</span>,</span></span>
 <span class="r-in"><span>                               temperature_range <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">50</span>, <span class="fl">60</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Use a different pair of coordinates for each site.</span></span></span>
+<span class="r-in"><span><span class="va">sites</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  site <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"a"</span>, <span class="st">"b"</span><span class="op">)</span>, each <span class="op">=</span> <span class="fl">3</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  timestamp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="sun_rise_set.html">sun_rise_set</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="st">"2021-06-21"</span><span class="op">)</span>, <span class="op">-</span><span class="fl">27.5</span>, <span class="fl">153</span>, angle <span class="op">=</span> <span class="fl">12</span><span class="op">)</span> <span class="op">+</span> <span class="fl">0</span><span class="op">:</span><span class="fl">2</span> <span class="op">*</span> <span class="fl">900</span>,</span></span>
+<span class="r-in"><span>                <span class="fu"><a href="sun_rise_set.html">sun_rise_set</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="st">"2021-06-21"</span><span class="op">)</span>, <span class="fl">0</span>, <span class="fl">100</span>, angle <span class="op">=</span> <span class="fl">12</span><span class="op">)</span> <span class="op">+</span> <span class="fl">0</span><span class="op">:</span><span class="fl">2</span> <span class="op">*</span> <span class="fl">900</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  temperature <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">11</span>, <span class="fl">12</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  site_latitude <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">27.5</span>, <span class="fl">0</span><span class="op">)</span>, each <span class="op">=</span> <span class="fl">3</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  site_longitude <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">153</span>, <span class="fl">100</span><span class="op">)</span>, each <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">sites</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by</a></span><span class="op">(</span><span class="va">site</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>  <span class="fu">assert_sub_daily</span><span class="op">(</span>latitude <span class="op">=</span> <span class="va">site_latitude</span>, longitude <span class="op">=</span> <span class="va">site_longitude</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Invalid data return a diagnostic string from the check function.</span></span></span>
 <span class="r-in"><span><span class="va">observations</span><span class="op">$</span><span class="va">air_temp</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span></span>
