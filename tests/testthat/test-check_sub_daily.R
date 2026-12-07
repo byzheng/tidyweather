@@ -276,3 +276,4 @@ test_that("sub-daily checking distinguishes invalid data and configuration", {
     expect_match(check_sub_daily_temperature(weather), "finite")
     expect_error(assert_sub_daily_temperature(weather), "finite")
 })
+

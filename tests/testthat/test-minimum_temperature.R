@@ -46,12 +46,6 @@ test_that("sub-daily temperature with real example", {
     skip_if_not(file.exists(sub_daily))
     weather <- read.csv(sub_daily)
     weather$timestamp <- as.POSIXct(weather$timestamp, tz = "Australia/Brisbane")
-    library(tidyverse)
-    min_temp2 <- weather |>
-        mutate(Date = as.Date(timestamp)) |>
-        group_by(Date) |>
-        slice_min(temperature, with_ties = FALSE) |>
-        ungroup()
     expect_warning(min_temp <- minimum_temperature(weather), "differ by more")
     expect_warning(
         min_temp <- minimum_temperature(
@@ -61,28 +55,4 @@ test_that("sub-daily temperature with real example", {
             max_lag = 5)
     )
     expect_equal(nrow(min_temp), 4)
-    mint <- min_temp |>
-        select(timestamp, temperature) |>
-        mutate(Method = "New") |>
-        bind_rows(
-            min_temp2 |>
-                select(timestamp, temperature) |>
-                mutate(Method = "Old") 
-        )
-    p <- weather |>
-        ggplot() +
-        geom_line(aes(x = timestamp, y = temperature),color = "gray") +
-        geom_point(aes(x = timestamp, y = temperature, color = Method, shape = Method), 
-            data = mint, size = 4) +
-        labs(
-            x = "Timestamp",
-            y = "Temperature (°C)"
-        ) +
-        scale_shape_manual(values = c("New" = 25, "Old" = 24)) +
-        theme_bw() +
-        theme(legend.position = "inside",
-            legend.position.inside = c(0.8, 0.8))
-    png("plot.png", width = 2000, height = 1000, res = 300)
-    print(p)
-    dev.off()
 })

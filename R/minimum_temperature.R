@@ -57,6 +57,7 @@
 #' minimum_temperature(weather, latitude = -27.5, longitude = 153, max_gap = 3600)
 #' sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
 #' if (file.exists(sub_daily)) {
+#'     library(ggplot2)
 #'     weather <- read.csv(sub_daily)
 #'     weather$timestamp <- as.POSIXct(weather$timestamp, tz = "Australia/Brisbane")
 #'     mint <- minimum_temperature(weather, max_gap = 3600)
