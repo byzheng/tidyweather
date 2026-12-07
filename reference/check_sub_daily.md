@@ -176,6 +176,8 @@ sites <- data.frame(
 sites |>
   dplyr::group_by(site) |>
   assert_sub_daily(latitude = site_latitude, longitude = site_longitude)
+#> Warning: Not enough valid dates to check sunrise
+#> Warning: Not enough valid dates to check sunrise
 
 # Invalid data return a diagnostic string from the check function.
 observations$air_temp[2] <- NA
