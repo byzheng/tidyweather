@@ -122,6 +122,9 @@ duplicates or unexpected intervals; use the timestamp check for those.
 Timestamps are sorted for checking, and intervals are measured in elapsed
 seconds. The timestamp check counts all rows at duplicated timestamps.
 A single observation has no intervals to check.
+Grouped data frames are checked separately within each non-empty group.
+Diagnostics identify the groups with issues; the same timestamp may appear
+in different groups.
 
 For the optional dawn check, the closest occurrence of a tied daily minimum
 is used. Errors from \code{\link[=sun_rise_set]{sun_rise_set()}}, such as polar day or night, are

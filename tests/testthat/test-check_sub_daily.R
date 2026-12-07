@@ -21,6 +21,87 @@ test_that("independent checks and assertions work in pipelines", {
     )
 })
 
+test_that("groups can have the same valid timestamps", {
+    times <- as.POSIXct("2021-06-21", tz = "UTC") + c(0, 900, 1800)
+    weather <- data.frame(
+        site = rep(c("a", "b"), each = 3),
+        timestamp = rep(times, 2),
+        temperature = c(10, 11, 12, 20, 21, 22)
+    )
+    grouped <- dplyr::group_by(weather, site)
+
+    expect_true(check_sub_daily(grouped, slope_limit = 0.002))
+    expect_true(check_sub_daily_times(grouped))
+    expect_true(check_sub_daily_temperature(grouped, slope_limit = 0.002))
+    expect_identical(assert_sub_daily(grouped, slope_limit = 0.002), grouped)
+    expect_identical(assert_sub_daily_times(grouped), grouped)
+    expect_identical(assert_sub_daily_temperature(grouped, slope_limit = 0.002), grouped)
+
+    grouped$timestamp[grouped$site == "b"] <- times + 86400
+    expect_true(check_sub_daily(grouped, slope_limit = 0.002))
+})
+
+test_that("grouped checks identify issues within each group", {
+    times <- as.POSIXct("2021-06-21", tz = "UTC") + c(0, 900, 1800)
+    weather <- data.frame(
+        site = factor(rep(c("a", "b"), each = 3), levels = c("a", "b", "empty")),
+        observed_at = rep(times, 2),
+        air_temp = c(10, 11, 12, 20, 21, 100)
+    )
+    grouped <- dplyr::group_by(weather, site, .drop = FALSE)
+    result <- check_sub_daily_temperature(
+        grouped, timestamp = tidyselect::all_of("observed_at"),
+        temperature = tidyselect::starts_with("air_"), temperature_range = c(0, 50)
+    )
+    expect_match(result, "site = b: 1 temperatures outside the allowed range")
+    expect_false(grepl("site = a|site = empty", result))
+    expect_error(
+        assert_sub_daily_temperature(grouped, observed_at, air_temp,
+                                     temperature_range = c(0, 50)),
+        "site = b"
+    )
+
+    grouped$observed_at[5] <- grouped$observed_at[4]
+    expect_match(check_sub_daily_times(grouped, observed_at),
+                 "site = b: 2 rows with duplicate timestamps")
+    expect_match(check_sub_daily(grouped, observed_at, air_temp), "site = b:")
+})
+
+test_that("grouped dawn checks use each group's daily minimum", {
+    dawn <- sun_rise_set(as.Date("2021-06-21"), -27.5, 153,
+                         timezone = "Australia/Brisbane", angle = 12)
+    weather <- data.frame(
+        site = rep(c("a", "b"), each = 3),
+        timestamp = rep(dawn + c(0, 900, 1800), 2),
+        temperature = c(1, 2, 3, 12, 11, 10)
+    )
+    grouped <- dplyr::group_by(weather, site)
+    result <- check_sub_daily_temperature(
+        grouped, latitude = -27.5, longitude = 153, sunrise_tolerance = 1
+    )
+    expect_match(result, "site = b: 1 daily temperature minima away from nautical dawn")
+    expect_false(grepl("site = a", result))
+})
+
+test_that("grouped and ungrouped checks use the same issue checks", {
+    times <- as.POSIXct("2021-06-21", tz = "UTC") + c(0, 900, 900)
+    weather <- data.frame(timestamp = times, temperature = c(10, NA, 100))
+    expected <- paste(
+        "2 rows with duplicate timestamps", "1 missing temperature values",
+        "1 temperatures outside the allowed range", sep = "; "
+    )
+    expect_identical(check_sub_daily(weather, temperature_range = c(0, 50)), expected)
+
+    grouped <- dplyr::group_by(
+        dplyr::mutate(weather, site = "a"), site
+    )
+    expect_identical(check_sub_daily(grouped, temperature_range = c(0, 50)),
+                     paste0("site = a: ", expected))
+    grouped$timestamp[1] <- as.POSIXct(NA, tz = "UTC")
+    expect_identical(check_sub_daily(grouped),
+                     "site = a: timestamp must contain non-missing, finite POSIXct values")
+})
+
 test_that("timestamp checking uses inclusive interval bounds", {
     start <- as.POSIXct("2021-06-21", tz = "UTC")
     weather <- data.frame(timestamp = start + c(0, 600, 1800))

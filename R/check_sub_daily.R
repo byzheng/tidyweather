@@ -10,6 +10,9 @@
 #' Timestamps are sorted for checking, and intervals are measured in elapsed
 #' seconds. The timestamp check counts all rows at duplicated timestamps.
 #' A single observation has no intervals to check.
+#' Grouped data frames are checked separately within each non-empty group.
+#' Diagnostics identify the groups with issues; the same timestamp may appear
+#' in different groups.
 #'
 #' For the optional dawn check, the closest occurrence of a tied daily minimum
 #' is used. Errors from [sun_rise_set()], such as polar day or night, are
@@ -69,20 +72,12 @@ check_sub_daily <- function(
     latitude = NULL, longitude = NULL,
     sunrise_tolerance = 10800
 ) {
-    context <- sub_daily_context(
-        data, rlang::enquo(timestamp), rlang::enquo(temperature), sampling_interval
+    sub_daily_check_groups(
+        data, rlang::enquo(timestamp), rlang::enquo(temperature), sampling_interval,
+        check_times = TRUE, temperature_range = temperature_range,
+        slope_limit = slope_limit, curvature_limit = curvature_limit,
+        latitude = latitude, longitude = longitude, sunrise_tolerance = sunrise_tolerance
     )
-    if (is.character(context)) return(context)
-    issues <- c(
-        sub_daily_times_issues(context$times, context$sampling_interval),
-        sub_daily_temperature_issues(
-            data, context$temperature, context$times, context$order,
-            context$sampling_interval, temperature_range,
-            slope_limit, curvature_limit, context$timezone,
-            latitude, longitude, sunrise_tolerance
-        )
-    )
-    if (length(issues)) paste(issues, collapse = "; ") else TRUE
 }
 
 #' @rdname check_sub_daily
@@ -112,10 +107,9 @@ assert_sub_daily <- function(
 check_sub_daily_times <- function(
     data, timestamp = "timestamp", sampling_interval = c(600, 1200)
 ) {
-    context <- sub_daily_context(data, rlang::enquo(timestamp), NULL, sampling_interval)
-    if (is.character(context)) return(context)
-    issues <- sub_daily_times_issues(context$times, context$sampling_interval)
-    if (length(issues)) paste(issues, collapse = "; ") else TRUE
+    sub_daily_check_groups(
+        data, rlang::enquo(timestamp), NULL, sampling_interval, check_times = TRUE
+    )
 }
 
 #' @rdname check_sub_daily
@@ -140,16 +134,12 @@ check_sub_daily_temperature <- function(
     slope_limit = NULL, curvature_limit = NULL,
     latitude = NULL, longitude = NULL, sunrise_tolerance = 10800
 ) {
-    context <- sub_daily_context(
-        data, rlang::enquo(timestamp), rlang::enquo(temperature), sampling_interval
+    sub_daily_check_groups(
+        data, rlang::enquo(timestamp), rlang::enquo(temperature), sampling_interval,
+        check_times = FALSE, temperature_range = temperature_range,
+        slope_limit = slope_limit, curvature_limit = curvature_limit,
+        latitude = latitude, longitude = longitude, sunrise_tolerance = sunrise_tolerance
     )
-    if (is.character(context)) return(context)
-    issues <- sub_daily_temperature_issues(
-        data, context$temperature, context$times, context$order,
-        context$sampling_interval, temperature_range, slope_limit,
-        curvature_limit, context$timezone, latitude, longitude, sunrise_tolerance
-    )
-    if (length(issues)) paste(issues, collapse = "; ") else TRUE
 }
 
 #' @rdname check_sub_daily
@@ -171,6 +161,54 @@ assert_sub_daily_temperature <- function(
         stop("Assertion on sub-daily temperatures failed: ", result, call. = FALSE)
     }
     invisible(data)
+}
+
+sub_daily_check_groups <- function(
+    data, timestamp, temperature, sampling_interval, check_times,
+    temperature_range = NULL, slope_limit = NULL, curvature_limit = NULL,
+    latitude = NULL, longitude = NULL, sunrise_tolerance = 10800
+) {
+    grouped <- dplyr::is_grouped_df(data) && nrow(data) > 0L
+    if (grouped) {
+        rows <- dplyr::group_rows(data)
+        keys <- dplyr::group_keys(data)
+        data <- dplyr::ungroup(data)
+    } else {
+        rows <- list(NULL)
+    }
+    issues <- character()
+    for (i in seq_along(rows)) {
+        if (grouped && !length(rows[[i]])) next
+        group_data <- if (grouped) data[rows[[i]], , drop = FALSE] else data
+        context <- sub_daily_context(group_data, timestamp, temperature, sampling_interval)
+        if (is.character(context)) {
+            group_issues <- context
+        } else {
+            group_issues <- character()
+            if (check_times) {
+                group_issues <- sub_daily_times_issues(context$times, context$sampling_interval)
+            }
+            if (!is.null(temperature)) {
+                group_issues <- c(group_issues, sub_daily_temperature_issues(
+                    group_data, context$temperature, context$times, context$order,
+                    context$sampling_interval, temperature_range, slope_limit,
+                    curvature_limit, context$timezone, latitude, longitude, sunrise_tolerance
+                ))
+            }
+        }
+        if (length(group_issues)) {
+            result <- paste(group_issues, collapse = "; ")
+            if (grouped) {
+                labels <- vapply(keys, function(key) {
+                    paste(format(key[i]), collapse = ", ")
+                }, character(1))
+                group <- paste(paste0(names(keys), " = ", labels), collapse = ", ")
+                result <- paste0(group, ": ", result)
+            }
+            issues <- c(issues, result)
+        }
+    }
+    if (length(issues)) paste(issues, collapse = "; ") else TRUE
 }
 
 sub_daily_context <- function(data, timestamp, temperature, sampling_interval) {
@@ -289,8 +327,8 @@ sub_daily_temperature_issues <- function(
         intervals <- diff(seconds)
         valid_pair <- c(FALSE, intervals >= sampling_interval[1] - 1e-7 &
                                 intervals <= sampling_interval[2] + 1e-7) &
-            !duplicated_time & !c(FALSE, head(duplicated_time, -1)) &
-            !is.na(values) & !c(TRUE, head(is.na(values), -1))
+            !duplicated_time & !c(FALSE, utils::head(duplicated_time, -1)) &
+            !is.na(values) & !c(TRUE, utils::head(is.na(values), -1))
         slope <- c(NA_real_, diff(values) / diff(seconds))
         slope[!valid_pair] <- NA_real_
         curvature <- c(NA_real_, diff(slope))

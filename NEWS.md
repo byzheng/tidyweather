@@ -36,3 +36,4 @@
 # tidyweather 0.3.6
 
 * Require that latitude and longitude vectors contain exactly one unique value.
+* Add check_sub_daily function to perform quality checks on sub-daily weather data
