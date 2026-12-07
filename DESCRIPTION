@@ -20,7 +20,10 @@ Imports:
     optree
 Suggests: 
     testthat (>= 3.0.0),
-    ggplot2
+    ggplot2,
+    knitr,
+    rmarkdown
+VignetteBuilder: knitr
 Config/testthat/edition: 3
 URL: https://tidyweather.bangyou.me/,
     https://github.com/byzheng/tidyweather
