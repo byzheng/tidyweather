@@ -116,6 +116,11 @@ test_that("coordinate columns are evaluated separately for each group", {
     expect_error(check_sub_daily_temperature(grouped, latitude = site_latitude,
                                               longitude = site_longitude))
     expect_error(check_sub_daily(grouped, latitude = site_latitude), "supplied together")
+
+    grouped$site_latitude[2] <- -27.5
+    grouped$site_longitude[5] <- 101
+    expect_error(assert_sub_daily_temperature(grouped, latitude = site_latitude,
+                                              longitude = site_longitude), "one unique value")
 })
 
 test_that("coordinate expressions retain support for external numeric values", {
