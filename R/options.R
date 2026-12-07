@@ -38,6 +38,11 @@ thermaltime_validator <- function(value) {
 #' weather_options$reset()
 weather_options <- optree::create_options_manager(
     defaults = list(
+        quality = list(
+            temperature = list(
+                range = c(-50, 50)
+            )
+        ),
         extreme = list(
             frost_threshold = 0
         ),

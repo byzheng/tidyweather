@@ -36,9 +36,12 @@
 #'   within the accepted interval are used. Observations at duplicate timestamps
 #'   are excluded from these checks. If a limit is `NULL`, that check is
 #'   skipped.
-#' @param latitude,longitude Optional site coordinates. If both are supplied,
-#'   daily temperature minima are compared with nautical dawn. This check is
-#'   meaningful only for suitably complete temperature records.
+#' @param latitude,longitude Optional site coordinates, as numeric values or
+#'   expressions evaluated in `data`, such as column names. Each must contain
+#'   exactly one unique finite value per group. Use `.env` to refer explicitly
+#'   to a value outside `data` when a column has the same name. If both are
+#'   supplied, daily temperature minima are compared with nautical dawn. This
+#'   check is meaningful only for suitably complete temperature records.
 #' @param sunrise_tolerance Maximum difference in seconds between a daily
 #'   minimum and nautical dawn; defaults to 10800 (3 hours).
 #' @return The `check_` functions return `TRUE` when valid, otherwise a single
@@ -60,6 +63,19 @@
 #'   assert_sub_daily_temperature(timestamp = observed_at, temperature = air_temp,
 #'                                temperature_range = c(-50, 60))
 #'
+#' # Use a different pair of coordinates for each site.
+#' sites <- data.frame(
+#'   site = rep(c("a", "b"), each = 3),
+#'   timestamp = c(sun_rise_set(as.Date("2021-06-21"), -27.5, 153, angle = 12) + 0:2 * 900,
+#'                 sun_rise_set(as.Date("2021-06-21"), 0, 100, angle = 12) + 0:2 * 900),
+#'   temperature = rep(c(10, 11, 12), 2),
+#'   site_latitude = rep(c(-27.5, 0), each = 3),
+#'   site_longitude = rep(c(153, 100), each = 3)
+#' )
+#' sites |>
+#'   dplyr::group_by(site) |>
+#'   assert_sub_daily(latitude = site_latitude, longitude = site_longitude)
+#'
 #' # Invalid data return a diagnostic string from the check function.
 #' observations$air_temp[2] <- NA
 #' check_sub_daily_temperature(observations, timestamp = observed_at,
@@ -76,7 +92,8 @@ check_sub_daily <- function(
         data, rlang::enquo(timestamp), rlang::enquo(temperature), sampling_interval,
         check_times = TRUE, temperature_range = temperature_range,
         slope_limit = slope_limit, curvature_limit = curvature_limit,
-        latitude = latitude, longitude = longitude, sunrise_tolerance = sunrise_tolerance
+        latitude = rlang::enquo(latitude), longitude = rlang::enquo(longitude),
+        sunrise_tolerance = sunrise_tolerance
     )
 }
 
@@ -93,7 +110,7 @@ assert_sub_daily <- function(
         data, timestamp = {{ timestamp }}, temperature = {{ temperature }},
         sampling_interval = sampling_interval, temperature_range = temperature_range,
         slope_limit = slope_limit, curvature_limit = curvature_limit,
-        latitude = latitude, longitude = longitude,
+        latitude = {{ latitude }}, longitude = {{ longitude }},
         sunrise_tolerance = sunrise_tolerance
     )
     if (!isTRUE(result)) {
@@ -138,7 +155,8 @@ check_sub_daily_temperature <- function(
         data, rlang::enquo(timestamp), rlang::enquo(temperature), sampling_interval,
         check_times = FALSE, temperature_range = temperature_range,
         slope_limit = slope_limit, curvature_limit = curvature_limit,
-        latitude = latitude, longitude = longitude, sunrise_tolerance = sunrise_tolerance
+        latitude = rlang::enquo(latitude), longitude = rlang::enquo(longitude),
+        sunrise_tolerance = sunrise_tolerance
     )
 }
 
@@ -154,7 +172,7 @@ assert_sub_daily_temperature <- function(
         data, timestamp = {{ timestamp }}, temperature = {{ temperature }},
         sampling_interval = sampling_interval, temperature_range = temperature_range,
         slope_limit = slope_limit, curvature_limit = curvature_limit,
-        latitude = latitude, longitude = longitude,
+        latitude = {{ latitude }}, longitude = {{ longitude }},
         sunrise_tolerance = sunrise_tolerance
     )
     if (!isTRUE(result)) {
@@ -192,7 +210,9 @@ sub_daily_check_groups <- function(
                 group_issues <- c(group_issues, sub_daily_temperature_issues(
                     group_data, context$temperature, context$times, context$order,
                     context$sampling_interval, temperature_range, slope_limit,
-                    curvature_limit, context$timezone, latitude, longitude, sunrise_tolerance
+                    curvature_limit, context$timezone,
+                    rlang::eval_tidy(latitude, data = group_data),
+                    rlang::eval_tidy(longitude, data = group_data), sunrise_tolerance
                 ))
             }
         }

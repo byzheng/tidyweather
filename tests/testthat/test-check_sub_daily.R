@@ -83,6 +83,59 @@ test_that("grouped dawn checks use each group's daily minimum", {
     expect_false(grepl("site = a", result))
 })
 
+test_that("coordinate columns are evaluated separately for each group", {
+    dawn_a <- sun_rise_set(as.Date("2021-06-21"), -27.5, 153,
+                           timezone = "UTC", angle = 12)
+    dawn_b <- sun_rise_set(as.Date("2021-06-21"), 0, 100,
+                           timezone = "UTC", angle = 12)
+    weather <- data.frame(
+        site = rep(c("a", "b"), each = 3),
+        timestamp = c(dawn_a + 0:2 * 900, dawn_b + 0:2 * 900),
+        temperature = rep(c(10, 11, 12), 2),
+        site_latitude = rep(c(-27.5, 0), each = 3),
+        site_longitude = rep(c(153, 100), each = 3)
+    )
+    grouped <- dplyr::group_by(weather, site)
+
+    expect_true(check_sub_daily(grouped, latitude = site_latitude,
+                                longitude = site_longitude, sunrise_tolerance = 1))
+    expect_true(check_sub_daily_temperature(grouped, latitude = site_latitude,
+                                            longitude = site_longitude, sunrise_tolerance = 1))
+    expect_identical(assert_sub_daily(grouped, latitude = site_latitude,
+                                     longitude = site_longitude, sunrise_tolerance = 1), grouped)
+    expect_identical(assert_sub_daily_temperature(
+        grouped, latitude = site_latitude, longitude = site_longitude, sunrise_tolerance = 1
+    ), grouped)
+    expect_true(check_sub_daily(weather[1:3, ], latitude = site_latitude,
+                                longitude = site_longitude, sunrise_tolerance = 1))
+
+    grouped$site_latitude[2] <- -28
+    expect_error(assert_sub_daily(grouped, latitude = site_latitude,
+                                  longitude = site_longitude), "one unique value")
+    grouped$site_latitude[2] <- NA_real_
+    expect_error(check_sub_daily_temperature(grouped, latitude = site_latitude,
+                                              longitude = site_longitude))
+    expect_error(check_sub_daily(grouped, latitude = site_latitude), "supplied together")
+})
+
+test_that("coordinate expressions retain support for external numeric values", {
+    dawn <- sun_rise_set(as.Date("2021-06-21"), -27.5, 153,
+                         timezone = "UTC", angle = 12)
+    weather <- data.frame(timestamp = dawn + 0:2 * 900, temperature = c(10, 11, 12),
+                          latitude_value = 0)
+    latitude_value <- rep(-27.5, 3)
+    longitude_value <- 153
+
+    expect_true(check_sub_daily(weather, latitude = .env$latitude_value,
+                                longitude = longitude_value, sunrise_tolerance = 1))
+    expect_true(assert_sub_daily_temperature(
+        weather, latitude = .env$latitude_value, longitude = longitude_value,
+        sunrise_tolerance = 1
+    ) |> identical(weather))
+    expect_error(check_sub_daily(weather, latitude = missing_coordinate, longitude = 153),
+                 "missing_coordinate")
+})
+
 test_that("grouped and ungrouped checks use the same issue checks", {
     times <- as.POSIXct("2021-06-21", tz = "UTC") + c(0, 900, 900)
     weather <- data.frame(timestamp = times, temperature = c(10, NA, 100))
