@@ -69,9 +69,9 @@ test_that("grouped checks identify issues within each group", {
 
 make_dawn_weather <- function(latitude, longitude, away = FALSE, tied = FALSE) {
     timezone <- "Australia/Brisbane"
-    dates <- as.Date("2021-06-21") + 0:2
-    timestamps <- as.POSIXct("2021-06-21", tz = timezone) + 0:(3 * 96 - 1) * 900
-    dawn <- sun_rise_set(dates, latitude, longitude, timezone = timezone, angle = 12)
+    dates <- as.Date("2021-06-21") + 0:4
+    timestamps <- as.POSIXct("2021-06-21", tz = timezone) + 0:(5 * 96 - 1) * 900
+    dawn <- sun_rise_set(dates, latitude, longitude, timezone = timezone, angle = 0.833)
     weather <- data.frame(timestamp = timestamps, temperature = 12)
     for (event in as.numeric(dawn)) {
         nearest <- which.min(abs(as.numeric(timestamps) - event))
@@ -82,15 +82,23 @@ make_dawn_weather <- function(latitude, longitude, away = FALSE, tied = FALSE) {
     weather
 }
 
+ignore_partial_days <- function(expr) {
+    withCallingHandlers(expr, warning = function(w) {
+        if (grepl("^incomplete days omitted:", conditionMessage(w))) {
+            invokeRestart("muffleWarning")
+        }
+    })
+}
+
 test_that("grouped dawn checks use each group's daily minimum", {
     a <- make_dawn_weather(-27.5, 153)
     b <- make_dawn_weather(-27.5, 153, away = TRUE)
     weather <- rbind(data.frame(site = "a", a), data.frame(site = "b", b))
     grouped <- dplyr::group_by(weather, site)
-    result <- check_sub_daily_temperature(
+    result <- ignore_partial_days(check_sub_daily_temperature(
         grouped, latitude = -27.5, longitude = 153, sunrise_tolerance = 900
-    )
-    expect_match(result, "site = b: 100% daily temperature minima away from nautical dawn")
+    ))
+    expect_match(result, "site = b: 100% daily temperature minima away from sunrise")
     expect_false(grepl("site = a", result))
 })
 
@@ -103,17 +111,18 @@ test_that("coordinate columns are evaluated separately for each group", {
     )
     grouped <- dplyr::group_by(weather, site)
 
-    expect_true(check_sub_daily(grouped, latitude = site_latitude,
-                                longitude = site_longitude, sunrise_tolerance = 900))
-    expect_true(check_sub_daily_temperature(grouped, latitude = site_latitude,
-                                            longitude = site_longitude, sunrise_tolerance = 900))
-    expect_identical(assert_sub_daily(grouped, latitude = site_latitude,
-                                     longitude = site_longitude, sunrise_tolerance = 900), grouped)
-    expect_identical(assert_sub_daily_temperature(
+    expect_true(ignore_partial_days(check_sub_daily(grouped, latitude = site_latitude,
+                                longitude = site_longitude, sunrise_tolerance = 900)))
+    expect_true(ignore_partial_days(check_sub_daily_temperature(grouped, latitude = site_latitude,
+                                            longitude = site_longitude, sunrise_tolerance = 900)))
+    expect_identical(ignore_partial_days(assert_sub_daily(grouped, latitude = site_latitude,
+                                     longitude = site_longitude, sunrise_tolerance = 900)), grouped)
+    expect_identical(ignore_partial_days(assert_sub_daily_temperature(
         grouped, latitude = site_latitude, longitude = site_longitude, sunrise_tolerance = 900
-    ), grouped)
-    expect_true(check_sub_daily(weather[weather$site == "a", ], latitude = site_latitude,
-                                longitude = site_longitude, sunrise_tolerance = 900))
+    )), grouped)
+    expect_true(ignore_partial_days(check_sub_daily(weather[weather$site == "a", ],
+                                latitude = site_latitude, longitude = site_longitude,
+                                sunrise_tolerance = 900)))
 
     grouped$site_latitude[2] <- -28
     expect_error(assert_sub_daily(grouped, latitude = site_latitude,
@@ -125,8 +134,8 @@ test_that("coordinate columns are evaluated separately for each group", {
 
     grouped$site_latitude[2] <- -27.5
     grouped$site_longitude[which(grouped$site == "b")[2]] <- 101
-    expect_error(assert_sub_daily_temperature(grouped, latitude = site_latitude,
-                                              longitude = site_longitude), "one unique value")
+    expect_error(ignore_partial_days(assert_sub_daily_temperature(
+        grouped, latitude = site_latitude, longitude = site_longitude)), "one unique value")
 })
 
 test_that("coordinate expressions retain support for external numeric values", {
@@ -135,12 +144,12 @@ test_that("coordinate expressions retain support for external numeric values", {
     latitude_value <- rep(-27.5, nrow(weather))
     longitude_value <- 153
 
-    expect_true(check_sub_daily(weather, latitude = .env$latitude_value,
-                                longitude = longitude_value, sunrise_tolerance = 900))
-    expect_true(assert_sub_daily_temperature(
+    expect_true(ignore_partial_days(check_sub_daily(weather, latitude = .env$latitude_value,
+                                longitude = longitude_value, sunrise_tolerance = 900)))
+    expect_true(ignore_partial_days(assert_sub_daily_temperature(
         weather, latitude = .env$latitude_value, longitude = longitude_value,
         sunrise_tolerance = 900
-    ) |> identical(weather))
+    )) |> identical(weather))
     expect_error(check_sub_daily(weather, latitude = missing_coordinate, longitude = 153),
                  "missing_coordinate")
 })
@@ -224,31 +233,110 @@ test_that("temperature changes use only eligible observation pairs", {
                  "outside the allowed range")
 })
 
-test_that("temperature checking optionally compares minima with nautical dawn", {
+test_that("temperature checking optionally compares minima with sunrise", {
     weather <- make_dawn_weather(-27.5, 153)
-    expect_true(check_sub_daily_temperature(
+    expect_true(ignore_partial_days(check_sub_daily_temperature(
         weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 900
-    ))
+    )))
     weather <- make_dawn_weather(-27.5, 153, away = TRUE)
-    expect_match(check_sub_daily_temperature(
+    expect_match(ignore_partial_days(check_sub_daily_temperature(
         weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 900
-    ), "nautical dawn")
-    expect_error(assert_sub_daily_temperature(
+    )), "sunrise")
+    expect_error(ignore_partial_days(assert_sub_daily_temperature(
         weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 900
-    ), "nautical dawn")
+    )), "sunrise")
     weather <- make_dawn_weather(-27.5, 153, tied = TRUE)
-    expect_true(check_sub_daily_temperature(
+    expect_true(ignore_partial_days(check_sub_daily_temperature(
         weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 900
-    ))
+    )))
 })
 
 test_that("sunrise checks warn when fewer than three dates are available", {
     weather <- make_dawn_weather(-27.5, 153)
     weather <- weather[weather$timestamp < weather$timestamp[1] + 2 * 86400, ]
     expect_warning(
-        check_sub_daily_temperature(weather, latitude = -27.5, longitude = 153),
-        "Not enough valid dates to check sunrise"
+        ignore_partial_days(check_sub_daily_temperature(weather, latitude = -27.5, longitude = 153)),
+        "Not enough complete days to check sunrise"
     )
+})
+
+test_that("sunrise check detects local timestamps incorrectly parsed as UTC", {
+    times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") +
+        0:(7 * 96 - 1) * 900
+    weather <- data.frame(
+        timestamp = times,
+        temperature = 15 - 5 * cos(2 * pi * (0:(7 * 96 - 1) / 96 - 0.25))
+    )
+    expect_true(ignore_partial_days(check_sub_daily_temperature(
+        weather, latitude = -27.5, longitude = 153
+    )))
+    weather$timestamp <- as.POSIXct(
+        format(times, "%Y-%m-%d %H:%M:%S", tz = "Australia/Brisbane"), tz = "UTC"
+    )
+    expect_match(ignore_partial_days(check_sub_daily_temperature(
+        weather, latitude = -27.5, longitude = 153
+    )), "100%.*possible time-zone mismatch")
+    expect_error(ignore_partial_days(assert_sub_daily_temperature(
+        weather, latitude = -27.5, longitude = 153
+    )), "possible time-zone mismatch")
+})
+
+test_that("sunrise check uses the configurable bad-day fraction", {
+    weather <- make_dawn_weather(-27.5, 153)
+    dates <- as.Date(format(weather$timestamp, "%Y-%m-%d", tz = "Australia/Brisbane"))
+    for (date in as.Date(c("2021-06-22", "2021-06-23"))) {
+        index <- which(dates == as.Date(date, origin = "1970-01-01") &
+                       weather$temperature == 10)
+        weather$temperature[index] <- 12
+        weather$temperature[index + 12L] <- 10
+    }
+    expect_true(ignore_partial_days(check_sub_daily_temperature(
+        weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 900,
+        sunrise_bad_fraction = 0.5
+    )))
+    expect_match(ignore_partial_days(check_sub_daily_temperature(
+        weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 900,
+        sunrise_bad_fraction = 0.49
+    )), "50% daily temperature minima away from sunrise")
+    expect_error(ignore_partial_days(assert_sub_daily(
+        weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 900,
+        sunrise_bad_fraction = 0.49
+    )), "possible time-zone mismatch")
+    expect_error(check_sub_daily_temperature(weather, sunrise_bad_fraction = 1.1),
+                 "sunrise_bad_fraction")
+})
+
+test_that("sunrise-centered minima avoid midnight grouping artifacts", {
+    weather <- make_dawn_weather(-27.5, 153)
+    weather$temperature[weather$temperature == 12] <- 20
+    dates <- as.Date(format(weather$timestamp, "%Y-%m-%d", tz = "Australia/Brisbane"))
+    target <- dates == as.Date("2021-06-22")
+    weather$temperature[target] <- weather$temperature[target] + 2
+    weather$temperature[target & format(weather$timestamp, "%H:%M") == "23:45"] <- 11
+    expect_true(ignore_partial_days(check_sub_daily_temperature(
+        weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 900,
+        sunrise_bad_fraction = 0
+    )))
+})
+
+test_that("sunrise check uses the earliest tied minimum", {
+    weather <- make_dawn_weather(-27.5, 153)
+    minima <- which(weather$temperature == 10)
+    weather$temperature[minima - 12L] <- 10
+    expect_match(ignore_partial_days(check_sub_daily_temperature(
+        weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 900
+    )), "100% daily temperature minima away from sunrise")
+})
+
+test_that("sunrise check warns for incomplete and missing data", {
+    weather <- make_dawn_weather(-27.5, 153)
+    expect_warning(check_sub_daily_temperature(weather, latitude = -27.5, longitude = 153),
+                   "incomplete days omitted")
+    weather$temperature <- NA_real_
+    expect_warning(result <- check_sub_daily_temperature(
+        weather, latitude = -27.5, longitude = 153
+    ), "Not enough complete days to check sunrise")
+    expect_match(result, "missing temperature")
 })
 
 test_that("sub-daily checking distinguishes invalid data and configuration", {

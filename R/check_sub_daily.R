@@ -3,7 +3,7 @@
 #' Check timestamps and temperatures together or independently. Timestamp
 #' checks detect duplicates and unexpected sampling intervals. Temperature
 #' checks detect missing values and optionally extremes, rapid changes, and
-#' daily minima away from nautical dawn. Records are not changed or filled.
+#' daily minima away from sunrise. Records are not changed or filled.
 #' Temperature-only checks require timestamps but do not report timestamp
 #' duplicates or unexpected intervals; use the timestamp check for those.
 #'
@@ -14,9 +14,13 @@
 #' Diagnostics identify the groups with issues; the same timestamp may appear
 #' in different groups.
 #'
-#' For the optional dawn check, the closest occurrence of a tied daily minimum
-#' is used. Errors from [sun_rise_set()], such as polar day or night, are
-#' propagated.
+#' The optional sunrise check uses [minimum_temperature()] to group observations
+#' around conventional sunrise and select the earliest tied minimum. It compares each
+#' complete day's minimum with that day's calculated sunrise to detect
+#' a possible time-zone mismatch. At least three complete days are needed;
+#' otherwise a warning is issued and the sunrise check is skipped. Incomplete
+#' days are omitted with warnings from [minimum_temperature()]. Errors from
+#' [sun_rise_set()], such as polar day or night, are propagated.
 #'
 #' @param data A non-empty data frame containing timestamps and, except for
 #'   timestamp-only checks, temperatures.
@@ -40,10 +44,18 @@
 #'   expressions evaluated in `data`, such as column names. Each must contain
 #'   exactly one unique finite value per group. Use `.env` to refer explicitly
 #'   to a value outside `data` when a column has the same name. If both are
-#'   supplied, daily temperature minima are compared with nautical dawn. This
-#'   check is meaningful only for suitably complete temperature records.
+#'   supplied, daily temperature minima are compared with conventional sunrise
+#'   (sun 0.833 degrees below the horizon). This
+#'   check is meaningful only for suitably complete temperature records and
+#'   cannot establish the correct time zone on its own.
 #' @param sunrise_tolerance Maximum difference in seconds between a daily
-#'   minimum and nautical dawn; defaults to 10800 (3 hours).
+#'   minimum and sunrise; defaults to 10800 (3 hours).
+#' @param sunrise_bad_fraction Maximum fraction of complete days whose minima
+#'   may be farther from sunrise than `sunrise_tolerance`. If the
+#'   fraction exceeds this value, a possible time-zone mismatch is reported.
+#'   Defaults to 0.5. The upper `sampling_interval` bound is used as the
+#'   maximum permitted gap when checking coverage in the shifted time frame;
+#'   allow for small shifts in intervals when choosing that bound.
 #' @return The `check_` functions return `TRUE` when valid, otherwise a single
 #'   diagnostic string. The `assert_` functions return `data` invisibly when
 #'   valid and stop with an error otherwise. Invalid configuration or column
@@ -64,13 +76,17 @@
 #'                                temperature_range = c(-50, 60))
 #'
 #' # Use a different pair of coordinates for each site.
+#' times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:(5 * 96 - 1) * 900
+#' dates <- as.Date(format(times, "%Y-%m-%d", tz = "Australia/Brisbane"))
+#' dawn_a <- sun_rise_set(dates, -27.5, 153, timezone = "Australia/Brisbane", angle = 0.833)
+#' dawn_b <- sun_rise_set(dates, 0, 100, timezone = "Australia/Brisbane", angle = 0.833)
 #' sites <- data.frame(
-#'   site = rep(c("a", "b"), each = 3),
-#'   timestamp = c(sun_rise_set(as.Date("2021-06-21"), -27.5, 153, angle = 12) + 0:2 * 900,
-#'                 sun_rise_set(as.Date("2021-06-21"), 0, 100, angle = 12) + 0:2 * 900),
-#'   temperature = rep(c(10, 11, 12), 2),
-#'   site_latitude = rep(c(-27.5, 0), each = 3),
-#'   site_longitude = rep(c(153, 100), each = 3)
+#'   site = rep(c("a", "b"), each = length(times)),
+#'   timestamp = rep(times, 2),
+#'   temperature = c(15 + abs(as.numeric(times) - as.numeric(dawn_a)) / 3600,
+#'                   15 + abs(as.numeric(times) - as.numeric(dawn_b)) / 3600),
+#'   site_latitude = rep(c(-27.5, 0), each = length(times)),
+#'   site_longitude = rep(c(153, 100), each = length(times))
 #' )
 #' sites |>
 #'   dplyr::group_by(site) |>
@@ -86,14 +102,14 @@ check_sub_daily <- function(
     sampling_interval = c(600, 1200), temperature_range = NULL,
     slope_limit = NULL, curvature_limit = NULL,
     latitude = NULL, longitude = NULL,
-    sunrise_tolerance = 10800
+    sunrise_tolerance = 10800, sunrise_bad_fraction = 0.5
 ) {
     sub_daily_check_groups(
         data, rlang::enquo(timestamp), rlang::enquo(temperature), sampling_interval,
         check_times = TRUE, temperature_range = temperature_range,
         slope_limit = slope_limit, curvature_limit = curvature_limit,
         latitude = rlang::enquo(latitude), longitude = rlang::enquo(longitude),
-        sunrise_tolerance = sunrise_tolerance
+        sunrise_tolerance = sunrise_tolerance, sunrise_bad_fraction = sunrise_bad_fraction
     )
 }
 
@@ -104,14 +120,14 @@ assert_sub_daily <- function(
     sampling_interval = c(600, 1200), temperature_range = NULL,
     slope_limit = NULL, curvature_limit = NULL,
     latitude = NULL, longitude = NULL,
-    sunrise_tolerance = 10800
+    sunrise_tolerance = 10800, sunrise_bad_fraction = 0.5
 ) {
     result <- check_sub_daily(
         data, timestamp = {{ timestamp }}, temperature = {{ temperature }},
         sampling_interval = sampling_interval, temperature_range = temperature_range,
         slope_limit = slope_limit, curvature_limit = curvature_limit,
         latitude = {{ latitude }}, longitude = {{ longitude }},
-        sunrise_tolerance = sunrise_tolerance
+        sunrise_tolerance = sunrise_tolerance, sunrise_bad_fraction = sunrise_bad_fraction
     )
     if (!isTRUE(result)) {
         stop("Assertion on sub-daily weather data failed: ", result, call. = FALSE)
@@ -149,14 +165,15 @@ check_sub_daily_temperature <- function(
     data, timestamp = "timestamp", temperature = "temperature",
     sampling_interval = c(600, 1200), temperature_range = NULL,
     slope_limit = NULL, curvature_limit = NULL,
-    latitude = NULL, longitude = NULL, sunrise_tolerance = 10800
+    latitude = NULL, longitude = NULL, sunrise_tolerance = 10800,
+    sunrise_bad_fraction = 0.5
 ) {
     sub_daily_check_groups(
         data, rlang::enquo(timestamp), rlang::enquo(temperature), sampling_interval,
         check_times = FALSE, temperature_range = temperature_range,
         slope_limit = slope_limit, curvature_limit = curvature_limit,
         latitude = rlang::enquo(latitude), longitude = rlang::enquo(longitude),
-        sunrise_tolerance = sunrise_tolerance
+        sunrise_tolerance = sunrise_tolerance, sunrise_bad_fraction = sunrise_bad_fraction
     )
 }
 
@@ -166,14 +183,15 @@ assert_sub_daily_temperature <- function(
     data, timestamp = "timestamp", temperature = "temperature",
     sampling_interval = c(600, 1200), temperature_range = NULL,
     slope_limit = NULL, curvature_limit = NULL,
-    latitude = NULL, longitude = NULL, sunrise_tolerance = 10800
+    latitude = NULL, longitude = NULL, sunrise_tolerance = 10800,
+    sunrise_bad_fraction = 0.5
 ) {
     result <- check_sub_daily_temperature(
         data, timestamp = {{ timestamp }}, temperature = {{ temperature }},
         sampling_interval = sampling_interval, temperature_range = temperature_range,
         slope_limit = slope_limit, curvature_limit = curvature_limit,
         latitude = {{ latitude }}, longitude = {{ longitude }},
-        sunrise_tolerance = sunrise_tolerance
+        sunrise_tolerance = sunrise_tolerance, sunrise_bad_fraction = sunrise_bad_fraction
     )
     if (!isTRUE(result)) {
         stop("Assertion on sub-daily temperatures failed: ", result, call. = FALSE)
@@ -184,7 +202,8 @@ assert_sub_daily_temperature <- function(
 sub_daily_check_groups <- function(
     data, timestamp, temperature, sampling_interval, check_times,
     temperature_range = NULL, slope_limit = NULL, curvature_limit = NULL,
-    latitude = NULL, longitude = NULL, sunrise_tolerance = 10800
+    latitude = NULL, longitude = NULL, sunrise_tolerance = 10800,
+    sunrise_bad_fraction = 0.5
 ) {
     grouped <- dplyr::is_grouped_df(data) && nrow(data) > 0L
     if (grouped) {
@@ -212,7 +231,8 @@ sub_daily_check_groups <- function(
                     context$sampling_interval, temperature_range, slope_limit,
                     curvature_limit, context$timezone,
                     rlang::eval_tidy(latitude, data = group_data),
-                    rlang::eval_tidy(longitude, data = group_data), sunrise_tolerance
+                    rlang::eval_tidy(longitude, data = group_data), sunrise_tolerance,
+                    sunrise_bad_fraction
                 ))
             }
         }
@@ -295,7 +315,7 @@ sub_daily_temperature_issues <- function(
     data, column, times, order_time,
     sampling_interval, temperature_range,
     slope_limit, curvature_limit, timezone,
-    latitude, longitude, sunrise_tolerance
+    latitude, longitude, sunrise_tolerance, sunrise_bad_fraction
 ) {
     values <- data[[column]]
     if (!is.numeric(values) || !is.null(dim(values))) {
@@ -318,6 +338,11 @@ sub_daily_temperature_issues <- function(
     }
     if (is.null(sunrise_tolerance)) {
         stop("sunrise_tolerance must be a single non-negative finite number")
+    }
+    if (!is.numeric(sunrise_bad_fraction) || length(sunrise_bad_fraction) != 1L ||
+        !is.finite(sunrise_bad_fraction) || sunrise_bad_fraction < 0 ||
+        sunrise_bad_fraction > 1) {
+        stop("sunrise_bad_fraction must be a single finite number in [0, 1]")
     }
     if (xor(is.null(latitude), is.null(longitude))) {
         stop("latitude and longitude must be supplied together")
@@ -364,40 +389,36 @@ sub_daily_temperature_issues <- function(
     if (!is.null(latitude)) {
         issues <- c(issues, check_sub_daily_sunrise(times, values, timezone,
                                                    latitude, longitude,
-                                                   sunrise_tolerance))
+                                                   sunrise_tolerance,
+                                                   sunrise_bad_fraction,
+                                                   sampling_interval[2]))
     }
     issues
 }
 
 check_sub_daily_sunrise <- function(
     times, values, timezone, latitude, longitude,
-    sunrise_tolerance
+    sunrise_tolerance, sunrise_bad_fraction, max_gap
 ) {
-    # TODO: Cut day is not correct (or estimate minimum temperature is not correct) when we group them by natural day boundaries
-    # in case the  23:00 hour temperature is cooler then sunrise temperature around (6 a.m.).
-    # Need to figure out a better way to handle days to correctly identify daily minimum temperature around nautical dawn
-    # Check whether daily minimum temperature is around nautical dawn.
-    dates <- as.Date(format(times, "%Y-%m-%d", tz = timezone))
-    valid_dates <- unique(dates[!is.na(values)])
-    if (length(valid_dates) < 3) {
-        warning("Not enough valid dates to check sunrise")
+    if (!any(!is.na(values))) {
+        warning("Not enough complete days to check sunrise", call. = FALSE)
         return(character())
     }
-    
-    if (!length(valid_dates)) return(character())
-    dawn <- sun_rise_set(valid_dates, latitude, longitude, timezone = timezone,
-                         angle = 12, flag = "rise")
-    seconds <- as.numeric(times)
-    bad_days <- vapply(seq_along(valid_dates), function(i) {
-        index <- which(dates == valid_dates[i] & !is.na(values))
-        index <- index[values[index] == min(values[index])]
-        min(abs(seconds[index] - as.numeric(dawn[i]))) > sunrise_tolerance
-    }, logical(1))
-
-    # As I only check the timestamp, I just check if there are any good days in the middle of the series (more strongly with more than 50% if total days)
-    good_days <- sum(!(bad_days[c(-1, -length(bad_days))]))
-    good_days_ratio <- good_days  / (length(bad_days) - 2)
-    if (good_days_ratio < 0.5) {
-        paste0((1 - good_days_ratio) * 100, "% daily temperature minima away from nautical dawn")
+    minima <- minimum_temperature(
+        data.frame(timestamp = times, temperature = values),
+        latitude = latitude, longitude = longitude, angle = 0.833,
+        max_gap = max_gap, max_lag = Inf
+    )
+    if (nrow(minima) < 3L) {
+        warning("Not enough complete days to check sunrise", call. = FALSE)
+        return(character())
+    }
+    dawn <- sun_rise_set(minima$date, latitude, longitude, timezone = timezone,
+                         angle = 0.833, flag = "rise")
+    bad_fraction <- mean(abs(as.numeric(minima$timestamp) - as.numeric(dawn)) >
+                             sunrise_tolerance)
+    if (bad_fraction > sunrise_bad_fraction) {
+        paste0(round(bad_fraction * 100, 1),
+               "% daily temperature minima away from sunrise; possible time-zone mismatch")
     } else character()
 }

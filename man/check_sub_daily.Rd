@@ -19,7 +19,8 @@ check_sub_daily(
   curvature_limit = NULL,
   latitude = NULL,
   longitude = NULL,
-  sunrise_tolerance = 10800
+  sunrise_tolerance = 10800,
+  sunrise_bad_fraction = 0.5
 )
 
 assert_sub_daily(
@@ -32,7 +33,8 @@ assert_sub_daily(
   curvature_limit = NULL,
   latitude = NULL,
   longitude = NULL,
-  sunrise_tolerance = 10800
+  sunrise_tolerance = 10800,
+  sunrise_bad_fraction = 0.5
 )
 
 check_sub_daily_times(
@@ -57,7 +59,8 @@ check_sub_daily_temperature(
   curvature_limit = NULL,
   latitude = NULL,
   longitude = NULL,
-  sunrise_tolerance = 10800
+  sunrise_tolerance = 10800,
+  sunrise_bad_fraction = 0.5
 )
 
 assert_sub_daily_temperature(
@@ -70,7 +73,8 @@ assert_sub_daily_temperature(
   curvature_limit = NULL,
   latitude = NULL,
   longitude = NULL,
-  sunrise_tolerance = 10800
+  sunrise_tolerance = 10800,
+  sunrise_bad_fraction = 0.5
 )
 }
 \arguments{
@@ -101,11 +105,20 @@ skipped.}
 expressions evaluated in \code{data}, such as column names. Each must contain
 exactly one unique finite value per group. Use \code{.env} to refer explicitly
 to a value outside \code{data} when a column has the same name. If both are
-supplied, daily temperature minima are compared with nautical dawn. This
-check is meaningful only for suitably complete temperature records.}
+supplied, daily temperature minima are compared with conventional sunrise
+(sun 0.833 degrees below the horizon). This
+check is meaningful only for suitably complete temperature records and
+cannot establish the correct time zone on its own.}
 
 \item{sunrise_tolerance}{Maximum difference in seconds between a daily
-minimum and nautical dawn; defaults to 10800 (3 hours).}
+minimum and sunrise; defaults to 10800 (3 hours).}
+
+\item{sunrise_bad_fraction}{Maximum fraction of complete days whose minima
+may be farther from sunrise than \code{sunrise_tolerance}. If the
+fraction exceeds this value, a possible time-zone mismatch is reported.
+Defaults to 0.5. The upper \code{sampling_interval} bound is used as the
+maximum permitted gap when checking coverage in the shifted time frame;
+allow for small shifts in intervals when choosing that bound.}
 }
 \value{
 The \code{check_} functions return \code{TRUE} when valid, otherwise a single
@@ -117,7 +130,7 @@ selections raise errors in both forms.
 Check timestamps and temperatures together or independently. Timestamp
 checks detect duplicates and unexpected sampling intervals. Temperature
 checks detect missing values and optionally extremes, rapid changes, and
-daily minima away from nautical dawn. Records are not changed or filled.
+daily minima away from sunrise. Records are not changed or filled.
 Temperature-only checks require timestamps but do not report timestamp
 duplicates or unexpected intervals; use the timestamp check for those.
 }
@@ -129,9 +142,13 @@ Grouped data frames are checked separately within each non-empty group.
 Diagnostics identify the groups with issues; the same timestamp may appear
 in different groups.
 
-For the optional dawn check, the closest occurrence of a tied daily minimum
-is used. Errors from \code{\link[=sun_rise_set]{sun_rise_set()}}, such as polar day or night, are
-propagated.
+The optional sunrise check uses \code{\link[=minimum_temperature]{minimum_temperature()}} to group observations
+around conventional sunrise and select the earliest tied minimum. It compares each
+complete day's minimum with that day's calculated sunrise to detect
+a possible time-zone mismatch. At least three complete days are needed;
+otherwise a warning is issued and the sunrise check is skipped. Incomplete
+days are omitted with warnings from \code{\link[=minimum_temperature]{minimum_temperature()}}. Errors from
+\code{\link[=sun_rise_set]{sun_rise_set()}}, such as polar day or night, are propagated.
 }
 \examples{
 times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:3 * 900
@@ -149,13 +166,17 @@ observations |>
                                temperature_range = c(-50, 60))
 
 # Use a different pair of coordinates for each site.
+times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:(5 * 96 - 1) * 900
+dates <- as.Date(format(times, "\%Y-\%m-\%d", tz = "Australia/Brisbane"))
+dawn_a <- sun_rise_set(dates, -27.5, 153, timezone = "Australia/Brisbane", angle = 0.833)
+dawn_b <- sun_rise_set(dates, 0, 100, timezone = "Australia/Brisbane", angle = 0.833)
 sites <- data.frame(
-  site = rep(c("a", "b"), each = 3),
-  timestamp = c(sun_rise_set(as.Date("2021-06-21"), -27.5, 153, angle = 12) + 0:2 * 900,
-                sun_rise_set(as.Date("2021-06-21"), 0, 100, angle = 12) + 0:2 * 900),
-  temperature = rep(c(10, 11, 12), 2),
-  site_latitude = rep(c(-27.5, 0), each = 3),
-  site_longitude = rep(c(153, 100), each = 3)
+  site = rep(c("a", "b"), each = length(times)),
+  timestamp = rep(times, 2),
+  temperature = c(15 + abs(as.numeric(times) - as.numeric(dawn_a)) / 3600,
+                  15 + abs(as.numeric(times) - as.numeric(dawn_b)) / 3600),
+  site_latitude = rep(c(-27.5, 0), each = length(times)),
+  site_longitude = rep(c(153, 100), each = length(times))
 )
 sites |>
   dplyr::group_by(site) |>
