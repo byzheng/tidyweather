@@ -373,9 +373,17 @@ check_sub_daily_sunrise <- function(
     times, values, timezone, latitude, longitude,
     sunrise_tolerance
 ) {
+    # TODO: Cut day is not correct (or estimate minimum temperature is not correct) when we group them by natural day boundaries
+    # in case the  23:00 hour temperature is cooler then sunrise temperature around (6 a.m.).
+    # Need to figure out a better way to handle days to correctly identify daily minimum temperature around nautical dawn
     # Check whether daily minimum temperature is around nautical dawn.
     dates <- as.Date(format(times, "%Y-%m-%d", tz = timezone))
     valid_dates <- unique(dates[!is.na(values)])
+    if (length(valid_dates) < 3) {
+        warning("Not enough valid dates to check sunrise")
+        return(character())
+    }
+    
     if (!length(valid_dates)) return(character())
     dawn <- sun_rise_set(valid_dates, latitude, longitude, timezone = timezone,
                          angle = 12, flag = "rise")
@@ -385,7 +393,11 @@ check_sub_daily_sunrise <- function(
         index <- index[values[index] == min(values[index])]
         min(abs(seconds[index] - as.numeric(dawn[i]))) > sunrise_tolerance
     }, logical(1))
-    if (any(bad_days)) {
-        paste0(sum(bad_days), " daily temperature minima away from nautical dawn")
+
+    # As I only check the timestamp, I just check if there are any good days in the middle of the series (more strongly with more than 50% if total days)
+    good_days <- sum(!(bad_days[c(-1, -length(bad_days))]))
+    good_days_ratio <- good_days  / (length(bad_days) - 2)
+    if (good_days_ratio < 0.5) {
+        paste0((1 - good_days_ratio) * 100, "% daily temperature minima away from nautical dawn")
     } else character()
 }
