@@ -37,3 +37,4 @@
 
 * Require that latitude and longitude vectors contain exactly one unique value.
 * Add check_sub_daily function to perform quality checks on sub-daily weather data
+* Add interpolate_temperature to fill eligible gaps while preserving station observations.
