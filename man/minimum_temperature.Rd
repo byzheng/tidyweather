@@ -12,6 +12,7 @@ minimum_temperature(
   latitude = NULL,
   longitude = NULL,
   max_lag = 3,
+  max_gap = 1200,
   ...
 )
 }
@@ -32,6 +33,10 @@ Both must be supplied together. Not combinable with \code{offset}.}
 \item{max_lag}{Maximum acceptable absolute lag in hours between the times
 of minima on consecutive dates; defaults to 3.}
 
+\item{max_gap}{Maximum gap in seconds between usable observations or
+between a day boundary and its nearest observation. Defaults to 1200
+seconds (20 minutes). Use a value appropriate for the sampling interval.}
+
 \item{...}{Additional arguments passed to \code{\link[=center_time]{center_time()}} (e.g. \code{angle}).}
 }
 \value{
@@ -41,7 +46,8 @@ of the minimum), \code{shifted_timestamp} (timestamp used for grouping),
 \code{hour} (decimal clock hour of the shifted timestamp), \code{lag} (hours
 relative to the previous date's minimum, \code{NA} unless dates are
 consecutive) and \code{lag_ok} (\code{FALSE} if \code{abs(lag) > max_lag}). Ties use the
-earliest timestamp. Missing temperatures or timestamps are ignored.
+earliest timestamp. Missing temperatures are not usable observations;
+missing timestamps are ignored.
 }
 \description{
 Safely calculate daily minimum temperatures. Grouping by calendar date can
@@ -62,14 +68,39 @@ should occur at similar times, so the lag between the clock times of
 consecutive minima (in the shifted frame, for consecutive dates only) is
 calculated and a warning is issued when it exceeds \code{max_lag}.
 
-Shifting makes the first and last dates partial, so their minima (and lags)
-may be unreliable and can trigger the warning.
+A day is complete when usable observations cover it with no gap longer
+than \code{max_gap}, including the gaps from midnight to the first observation
+and from the last observation to the following midnight. Completeness is
+checked in the shifted time frame, using local day boundaries (including
+daylight-saving transitions). This checks sampling coverage, not whether
+an unobserved temperature was lower. Incomplete days are omitted with a warning.
+A minimum at the first or last timestamp of the input series is also
+omitted with a warning, even if its day passes the coverage check.
 }
 \examples{
 times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:47 * 3600
 weather <- data.frame(timestamp = times,
                       temperature = 15 + 5 * cos(2 * pi * (0:47 - 18) / 24))
-minimum_temperature(weather)
-minimum_temperature(weather, offset = 6)
-minimum_temperature(weather, latitude = -27.5, longitude = 153)
+minimum_temperature(weather, max_gap = 3600)
+minimum_temperature(weather, offset = 6, max_gap = 3600)
+minimum_temperature(weather, latitude = -27.5, longitude = 153, max_gap = 3600)
+sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
+if (file.exists(sub_daily)) {
+    weather <- read.csv(sub_daily)
+    weather$timestamp <- as.POSIXct(weather$timestamp, tz = "Australia/Brisbane")
+    mint <- minimum_temperature(weather, max_gap = 3600)
+    weather |>
+       ggplot() +
+       geom_line(aes(x = timestamp, y = temperature),color = "gray") +
+       geom_point(aes(x = timestamp, y = temperature), 
+           data = mint, size = 4) +
+       labs(
+           x = "Timestamp",
+           y = "Temperature (°C)"
+       ) +
+       scale_shape_manual(values = c("New" = 25, "Old" = 24)) +
+       theme_bw() +
+       theme(legend.position = "inside",
+           legend.position.inside = c(0.8, 0.8))
+}
 }
