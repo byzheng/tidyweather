@@ -130,7 +130,10 @@ selections raise errors in both forms.
 
 Timestamps are sorted for checking, and intervals are measured in
 elapsed seconds. The timestamp check counts all rows at duplicated
-timestamps. A single observation has no intervals to check.
+timestamps. A single observation has no intervals to check. Grouped data
+frames are checked separately within each non-empty group. Diagnostics
+identify the groups with issues; the same timestamp may appear in
+different groups.
 
 For the optional dawn check, the closest occurrence of a tied daily
 minimum is used. Errors from
