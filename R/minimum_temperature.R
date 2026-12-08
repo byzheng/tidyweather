@@ -31,8 +31,11 @@
 #'   and `temperature`.
 #' @param offset Optional single number of hours (method 2) by which
 #'   timestamps are shifted back before grouping by date.
-#' @param latitude,longitude Optional site coordinates in degrees (method 3).
-#'   Both must be supplied together. Not combinable with `offset`.
+#' @param latitude,longitude <[`tidy-select`][dplyr::dplyr_tidy_select]>
+#'   Optional site coordinates in degrees (method 3). Can be column selectors
+#'   (like `timestamp` and `temperature`) or numeric values. When specified as
+#'   selectors, they must identify exactly one column containing a single value
+#'   per group. Both must be supplied together. Not combinable with `offset`.
 #' @param max_lag Maximum acceptable absolute lag in hours between the times
 #'   of minima on consecutive dates; defaults to 3.
 #' @param max_gap Maximum gap in seconds between usable observations or
@@ -55,6 +58,13 @@
 #' minimum_temperature(weather, max_gap = 3600)
 #' minimum_temperature(weather, offset = 6, max_gap = 3600)
 #' minimum_temperature(weather, latitude = -27.5, longitude = 153, max_gap = 3600)
+#' 
+#' # Using latitude and longitude as columns with group_by:
+#' weather$latitude <- -27.5
+#' weather$longitude <- 153
+#' weather |>
+#'   minimum_temperature(latitude = latitude, longitude = longitude, max_gap = 3600)
+#' 
 #' sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
 #' if (file.exists(sub_daily)) {
 #'     library(ggplot2)
@@ -93,6 +103,58 @@ minimum_temperature <- function(data, timestamp = timestamp,
     }
     times <- pick(rlang::enquo(timestamp), "timestamp")
     temp <- pick(rlang::enquo(temperature), "temperature")
+
+    # Handle latitude and longitude as either column selectors or numeric values
+    lat_quo <- rlang::enquo(latitude)
+    lon_quo <- rlang::enquo(longitude)
+    
+    if (!rlang::quo_is_null(lat_quo)) {
+        lat_col <- tryCatch(
+            pick(lat_quo, "latitude"),
+            error = function(e) NULL
+        )
+        
+        if (is.null(lat_col)) {
+            if (is.numeric(latitude) && length(latitude) == 1L && !is.na(latitude)) {
+                lat_val <- latitude
+            } else {
+                stop("latitude must be either a column name or a single numeric value")
+            }
+        } else {
+            if (!is.numeric(lat_col)) {
+                stop("latitude column must be numeric")
+            }
+            lat_val <- unique(lat_col[!is.na(lat_col)])
+            if (length(lat_val) != 1L) {
+                stop("latitude column must contain a single unique value per group")
+            }
+        }
+        latitude <- lat_val
+    }
+    
+    if (!rlang::quo_is_null(lon_quo)) {
+        lon_col <- tryCatch(
+            pick(lon_quo, "longitude"),
+            error = function(e) NULL
+        )
+        
+        if (is.null(lon_col)) {
+            if (is.numeric(longitude) && length(longitude) == 1L && !is.na(longitude)) {
+                lon_val <- longitude
+            } else {
+                stop("longitude must be either a column name or a single numeric value")
+            }
+        } else {
+            if (!is.numeric(lon_col)) {
+                stop("longitude column must be numeric")
+            }
+            lon_val <- unique(lon_col[!is.na(lon_col)])
+            if (length(lon_val) != 1L) {
+                stop("longitude column must contain a single unique value per group")
+            }
+        }
+        longitude <- lon_val
+    }
 
     if (!inherits(times, "POSIXct")) {
         stop("timestamp must be a POSIXct column")

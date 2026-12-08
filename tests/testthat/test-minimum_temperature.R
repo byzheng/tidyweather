@@ -21,6 +21,34 @@ test_that("daily minima use plain, offset and sunrise-centred dates", {
     expect_equal(solar$temperature[2], 10)
 })
 
+test_that("latitude and longitude can be specified as columns", {
+    times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:71 * 3600
+    temp <- 15 + 5 * cos(2 * pi * (0:71 - 18) / 24)
+    weather <- data.frame(timestamp = times, 
+                          temperature = temp,
+                          latitude = -27.5,
+                          longitude = 153)
+    
+    result <- suppressWarnings(
+        minimum_temperature(weather, latitude = latitude, longitude = longitude,
+                            max_gap = 3600))
+    expect_s3_class(result$shifted_timestamp, "POSIXct")
+    expect_equal(result$temperature[2], 10)
+    expect_equal(nrow(result), 2)
+})
+
+test_that("latitude and longitude columns must contain a single unique value", {
+    times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:3 * 3600
+    weather <- data.frame(timestamp = times, 
+                          temperature = c(15, 10, 12, 14),
+                          latitude = c(-27.5, -28.5, -27.5, -28.5),
+                          longitude = 153)
+    
+    expect_error(minimum_temperature(weather, latitude = latitude, 
+                                     longitude = longitude),
+                 "single unique value")
+})
+
 test_that("a late-night minimum and inconsistent timing are flagged", {
     times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:71 * 3600
     temp <- 15 + 5 * cos(2 * pi * (0:71 - 18) / 24)
