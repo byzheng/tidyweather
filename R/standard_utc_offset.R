@@ -24,11 +24,11 @@
 #'
 #' @return A numeric vector of UTC offsets in hours (8, 9.5 or 10).
 #' @examples
-#' standard_utc_offset(latitude = -27.5, longitude = 153)    # Brisbane
-#' standard_utc_offset(latitude = -34.9, longitude = 138.6)  # Adelaide
-#' standard_utc_offset(latitude = -31.95, longitude = 115.9) # Perth
+#' oz_standard_utc_offset(latitude = -27.5, longitude = 153)    # Brisbane
+#' oz_standard_utc_offset(latitude = -34.9, longitude = 138.6)  # Adelaide
+#' oz_standard_utc_offset(latitude = -31.95, longitude = 115.9) # Perth
 #' @export
-standard_utc_offset <- function(latitude, longitude) {
+oz_standard_utc_offset <- function(latitude, longitude) {
     if (!is.numeric(latitude) || !is.numeric(longitude) ||
         anyNA(latitude) || anyNA(longitude) ||
         any(!is.finite(latitude)) || any(!is.finite(longitude))) {

@@ -46,7 +46,7 @@ saving. The minimum is assigned to the day of the 9 am reading.
 }
 \details{
 The local standard time is derived from the coordinates with
-\code{\link[=standard_utc_offset]{standard_utc_offset()}}, so the site must be in Australia. The calculation
+\code{\link[=oz_standard_utc_offset]{oz_standard_utc_offset()}}, so the site must be in Australia. The calculation
 uses the instant of each timestamp, so it does not depend on the time zone
 attribute of \code{timestamp}; it assumes the instants are correct.
 

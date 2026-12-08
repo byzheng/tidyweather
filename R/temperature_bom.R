@@ -4,7 +4,7 @@
 #' [maximum_temperature_bom()].
 #'
 #' Each window runs from 9 am to the next 9 am in local standard time without
-#' daylight saving (see [standard_utc_offset()]). Windows are calculated from
+#' daylight saving (see [oz_standard_utc_offset()]). Windows are calculated from
 #' the UTC instant of each timestamp, so the result does not depend on the
 #' time zone attribute of the timestamps. A window labelled with its starting
 #' date `D` covers 9 am on `D` to 9 am on `D + 1`. The maximum keeps the label
@@ -84,7 +84,7 @@ bom_daily_extreme <- function(data, ts_quo, temp_quo, lat_quo, lon_quo,
 
     # Seconds in local standard time (no daylight saving), counted from the
     # epoch; the 9 am start of window `d` is d * 86400 + 9 * 3600.
-    offset <- standard_utc_offset(latitude, longitude)
+    offset <- oz_standard_utc_offset(latitude, longitude)
     local <- as.numeric(times) + offset * 3600
     window <- floor((local - 9 * 3600) / 86400)
     windows <- seq(min(window), max(window))
@@ -128,7 +128,7 @@ bom_daily_extreme <- function(data, ts_quo, temp_quo, lat_quo, lon_quo,
 #' saving. The minimum is assigned to the day of the 9 am reading.
 #'
 #' The local standard time is derived from the coordinates with
-#' [standard_utc_offset()], so the site must be in Australia. The calculation
+#' [oz_standard_utc_offset()], so the site must be in Australia. The calculation
 #' uses the instant of each timestamp, so it does not depend on the time zone
 #' attribute of `timestamp`; it assumes the instants are correct.
 #'
