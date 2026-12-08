@@ -23,6 +23,7 @@ Suggests:
     ggplot2,
     knitr,
     tidyr,
+    oz,
     rmarkdown
 VignetteBuilder: knitr
 Config/testthat/edition: 3

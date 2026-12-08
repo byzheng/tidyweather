@@ -37,3 +37,4 @@ test_that("coordinates are validated", {
     expect_error(oz_standard_utc_offset(NA_real_, 150), "finite")
     expect_error(oz_standard_utc_offset("a", 150), "finite")
 })
+
