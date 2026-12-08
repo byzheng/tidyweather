@@ -45,4 +45,26 @@ weather <- data.frame(
     temperature = 15 + 5 * cos(2 * pi * (0:71 - 18) / 24)
 )
 daily_temperature(weather, timestamp, temperature, max_gap = 3600)
+sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
+if (file.exists(sub_daily)) {
+    library(ggplot2)
+    weather <- read.csv(sub_daily)
+    weather$timestamp <- as.POSIXct(weather$timestamp, tz = "Australia/Brisbane")
+    daily <- daily_temperature(weather, timestamp, temperature, max_gap = 3600)
+    weather |>
+       ggplot() +
+       geom_line(aes(x = timestamp, y = temperature),color = "gray") +
+       geom_hline(aes(yintercept = mint), 
+           data = daily, size = 4, color = "blue") +
+       geom_hline(aes(yintercept = maxt), 
+           data = daily, size = 4, color = "red") +
+       labs(
+           x = "Timestamp",
+           y = "Temperature (°C)"
+       ) +
+       scale_shape_manual(values = c("New" = 25, "Old" = 24)) +
+       theme_bw() +
+       theme(legend.position = "inside",
+           legend.position.inside = c(0.8, 0.8))
+}
 }
