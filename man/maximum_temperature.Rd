@@ -29,6 +29,8 @@ They define the local standard time.}
 
 \item{method}{Algorithm used to calculate the minimum. Currently only
 \code{"bom"} (see \code{\link[=minimum_temperature_bom]{minimum_temperature_bom()}}).}
+
+\item{...}{Additional arguments passed to the chosen method.}
 }
 \value{
 A tibble with one row per complete window: \code{date} (the day on which

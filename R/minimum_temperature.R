@@ -7,6 +7,7 @@
 #' @inheritParams minimum_temperature_bom
 #' @param method Algorithm used to calculate the minimum. Currently only
 #'   `"bom"` (see [minimum_temperature_bom()]).
+#' @param ... Additional arguments passed to the chosen method.
 #' @inherit minimum_temperature_bom return
 #' @seealso [maximum_temperature()], [daily_temperature()]
 #' @examples
