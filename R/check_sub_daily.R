@@ -414,11 +414,11 @@ check_sub_daily_sunrise <- function(
         return(character())
     }
     dawn <- sun_rise_set(minima$date, latitude, longitude, timezone = timezone,
-                         angle = 0.833, flag = "rise")
+                        angle = 0.833, flag = "rise")
     bad_fraction <- mean(abs(as.numeric(minima$timestamp) - as.numeric(dawn)) >
-                             sunrise_tolerance)
+                            sunrise_tolerance)
     if (bad_fraction > sunrise_bad_fraction) {
         paste0(round(bad_fraction * 100, 1),
-               "% daily temperature minima away from sunrise; possible time-zone mismatch")
+            "% daily temperature minima away from sunrise; possible time-zone mismatch")
     } else character()
 }
