@@ -1,7 +1,8 @@
 #' Center timestamps on a daily time
 #'
-#' Shift each timestamp so that its nearest sunrise, sunset, or fixed local
-#' time falls at a chosen local clock time on the event's calendar date.
+#' Shift each timestamp so that its nearest sunrise, sunset, solar midday,
+#' solar midnight, or fixed local time falls at a chosen local clock time on
+#' the event's calendar date.
 #' Timestamps exactly halfway between two events use the later event. The
 #' shift is measured in elapsed seconds.
 #'
@@ -9,12 +10,15 @@
 #'   finite. Its time zone applies to the whole vector.
 #' @param as The desired local clock time of the event, in decimal hours from
 #'   midnight, in `[0, 24)`. Defaults to noon.
-#' @param to `"rise"` (default), `"set"`, or a single numeric local clock time
-#'   in decimal hours from midnight, in `[0, 24)`.
+#' @param to `"rise"` (default), `"set"`, `"midday"` (solar noon),
+#'   `"midnight"` (solar midnight), or a single numeric local clock time in
+#'   decimal hours from midnight, in `[0, 24)`.
 #' @param ... Additional arguments passed to [sun_rise_set()], such as
 #'   `latitude`, `longitude`, and `angle`. The time zone is taken from
 #'   `timestamps` and must not be supplied here. No additional arguments are
-#'   accepted when `to` is numeric.
+#'   accepted when `to` is numeric. Solar midday and midnight require
+#'   `longitude`; `latitude` is optional and validated if supplied. `angle`
+#'   does not apply to these solar transits.
 #'
 #' @return A `POSIXct` vector of the same length and time zone as `timestamps`,
 #'   in the original order, with missing timestamps returned as missing.
@@ -24,11 +28,14 @@
 #'   because of a time zone transition, an error is raised. Ambiguous local
 #'   clock times are resolved according to the platform's time zone rules.
 #'   Solar events are calculated for each input date and its adjacent dates;
-#'   errors from [sun_rise_set()], including polar day or night, are propagated.
+#'   errors from [sun_rise_set()], including polar day or night, are propagated
+#'   for sunrise and sunset. Solar midday and midnight use an approximate
+#'   equation of time and remain available during polar day or night.
 #' @examples
 #' times <- as.POSIXct(c("2021-06-21 06:00", "2021-06-21 18:00"),
 #'                     tz = "Australia/Brisbane")
 #' center_time(times, to = "rise", latitude = -27.5, longitude = 153)
+#' center_time(times, to = "midday", longitude = 153)
 #' center_time(times, to = 6)
 #'
 #' # Two days of hourly temperatures, with the 06:00 peak centered at noon.
@@ -69,7 +76,8 @@
 #'     ggplot2::theme(legend.position = "bottom")
 #' }
 #' @export
-center_time <- function(timestamps, as = 12, to = c("rise", "set"), ...) {
+center_time <- function(timestamps, as = 12,
+                        to = c("rise", "set", "midday", "midnight"), ...) {
     if (!inherits(timestamps, "POSIXct") || length(timestamps) < 1) {
         stop("timestamps must be a non-empty vector of POSIXct values")
     }
@@ -83,10 +91,10 @@ center_time <- function(timestamps, as = 12, to = c("rise", "set"), ...) {
         stop("as must be a single finite number in [0, 24)")
     }
     if (is.character(to)) {
-        to <- match.arg(to, c("rise", "set"))
+        to <- match.arg(to, c("rise", "set", "midday", "midnight"))
     } else if (!is.numeric(to) || length(to) != 1L || !is.finite(to) ||
             to < 0 || to >= 24) {
-        stop("to must be 'rise', 'set', or a single finite number in [0, 24)")
+        stop("to must be 'rise', 'set', 'midday', 'midnight', or a single finite number in [0, 24)")
     }
 
     timezone <- attr(timestamps, "tzone")
@@ -132,6 +140,49 @@ center_time <- function(timestamps, as = 12, to = c("rise", "set"), ...) {
 
     if (is.numeric(to)) {
         events <- local_time(event_dates, to)
+    } else if (to %in% c("midday", "midnight")) {
+        solar_transit <- function(date, latitude = NULL, longitude) {
+            longitude <- validate_longitude(longitude)
+            if (!is.null(latitude)) {
+                validate_latitude(latitude)
+            }
+            base <- as.numeric(as.POSIXct(date, tz = "UTC"))
+            transit <- base + if (to == "midday") 43200 else 0
+            transit <- transit - longitude * 240
+            # Iterate the NOAA equation of time at the estimated transit.
+            for (i in seq_len(3L)) {
+                centuries <- (transit / 86400 + 2440587.5 - 2451545) / 36525
+                radians <- pi / 180
+                mean_longitude <- (280.46646 + centuries *
+                    (36000.76983 + centuries * 0.0003032)) %% 360 * radians
+                anomaly <- (357.52911 + centuries *
+                    (35999.05029 - 0.0001537 * centuries)) * radians
+                eccentricity <- 0.016708634 - centuries *
+                    (0.000042037 + 0.0000001267 * centuries)
+                obliquity <- (23 + (26 + (21.448 - centuries *
+                    (46.815 + centuries * (0.00059 - centuries * 0.001813))) /
+                    60) / 60 + 0.00256 * cos((125.04 - 1934.136 * centuries) *
+                    radians)) * radians
+                y <- tan(obliquity / 2)^2
+                equation <- 4 / radians * (y * sin(2 * mean_longitude) -
+                    2 * eccentricity * sin(anomaly) +
+                    4 * eccentricity * y * sin(anomaly) * cos(2 * mean_longitude) -
+                    0.5 * y^2 * sin(4 * mean_longitude) -
+                    1.25 * eccentricity^2 * sin(2 * anomaly))
+                transit <- base + if (to == "midday") 43200 else 0
+                transit <- transit - longitude * 240 - equation * 60
+            }
+            as.POSIXct(transit, origin = "1970-01-01", tz = timezone)
+        }
+        # A solar midnight can fall on either side of local calendar midnight.
+        candidate_dates <- sort(unique(c(event_dates - 2, event_dates - 1,
+                                         event_dates, event_dates + 1,
+                                         event_dates + 2)))
+        events <- do.call(solar_transit, c(list(date = candidate_dates), dots))
+        local_dates <- as.Date(format(events, "%Y-%m-%d", tz = timezone))
+        keep <- local_dates %in% event_dates
+        events <- events[keep]
+        event_dates <- local_dates[keep]
     } else {
         events <- do.call(sun_rise_set, c(list(date = event_dates,
                                             timezone = timezone, flag = to),

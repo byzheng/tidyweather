@@ -154,8 +154,8 @@ maximum_temperature <- function(data, timestamp, temperature,
     times <- times[present]
     temp <- temp[present]
     solar_times <- as.POSIXct(as.numeric(times), origin = "1970-01-01", tz = "UTC")
-    shifted <- center_time(solar_times, as = 12, to = "set",
-                           latitude = latitude, longitude = longitude, ...)
+    shifted <- center_time(solar_times, as = 0, to = "set",
+                        latitude = latitude, longitude = longitude)
     tz <- "UTC"
     date <- as.Date(format(shifted, "%Y-%m-%d", tz = tz))
     days <- seq(min(date), max(date), by = "day")

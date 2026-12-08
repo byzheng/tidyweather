@@ -4,7 +4,12 @@
 \alias{center_time}
 \title{Center timestamps on a daily time}
 \usage{
-center_time(timestamps, as = 12, to = c("rise", "set"), ...)
+center_time(
+  timestamps,
+  as = 12,
+  to = c("rise", "set", "midday", "midnight"),
+  ...
+)
 }
 \arguments{
 \item{timestamps}{A non-empty \code{POSIXct} vector. Non-missing values must be
@@ -13,13 +18,16 @@ finite. Its time zone applies to the whole vector.}
 \item{as}{The desired local clock time of the event, in decimal hours from
 midnight, in \verb{[0, 24)}. Defaults to noon.}
 
-\item{to}{\code{"rise"} (default), \code{"set"}, or a single numeric local clock time
-in decimal hours from midnight, in \verb{[0, 24)}.}
+\item{to}{\code{"rise"} (default), \code{"set"}, \code{"midday"} (solar noon),
+\code{"midnight"} (solar midnight), or a single numeric local clock time in
+decimal hours from midnight, in \verb{[0, 24)}.}
 
 \item{...}{Additional arguments passed to \code{\link[=sun_rise_set]{sun_rise_set()}}, such as
 \code{latitude}, \code{longitude}, and \code{angle}. The time zone is taken from
 \code{timestamps} and must not be supplied here. No additional arguments are
-accepted when \code{to} is numeric.}
+accepted when \code{to} is numeric. Solar midday and midnight require
+\code{longitude}; \code{latitude} is optional and validated if supplied. \code{angle}
+does not apply to these solar transits.}
 }
 \value{
 A \code{POSIXct} vector of the same length and time zone as \code{timestamps},
@@ -30,11 +38,14 @@ If a required local clock time does not exist
 because of a time zone transition, an error is raised. Ambiguous local
 clock times are resolved according to the platform's time zone rules.
 Solar events are calculated for each input date and its adjacent dates;
-errors from \code{\link[=sun_rise_set]{sun_rise_set()}}, including polar day or night, are propagated.
+errors from \code{\link[=sun_rise_set]{sun_rise_set()}}, including polar day or night, are propagated
+for sunrise and sunset. Solar midday and midnight use an approximate
+equation of time and remain available during polar day or night.
 }
 \description{
-Shift each timestamp so that its nearest sunrise, sunset, or fixed local
-time falls at a chosen local clock time on the event's calendar date.
+Shift each timestamp so that its nearest sunrise, sunset, solar midday,
+solar midnight, or fixed local time falls at a chosen local clock time on
+the event's calendar date.
 Timestamps exactly halfway between two events use the later event. The
 shift is measured in elapsed seconds.
 }
@@ -42,6 +53,7 @@ shift is measured in elapsed seconds.
 times <- as.POSIXct(c("2021-06-21 06:00", "2021-06-21 18:00"),
                     tz = "Australia/Brisbane")
 center_time(times, to = "rise", latitude = -27.5, longitude = 153)
+center_time(times, to = "midday", longitude = 153)
 center_time(times, to = 6)
 
 # Two days of hourly temperatures, with the 06:00 peak centered at noon.
