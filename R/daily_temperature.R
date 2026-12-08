@@ -1,0 +1,51 @@
+#' Daily minimum and maximum temperatures from sub-daily records
+#'
+#' Calculate daily minimum and maximum temperatures using
+#' [minimum_temperature()] and [maximum_temperature()]. Dates where only one
+#' extreme is available are retained with `NA` for the unavailable value.
+#'
+#' @param data A non-empty data frame containing timestamps and temperatures.
+#'   For grouped input, grouping columns are retained and calculations are
+#'   performed separately for each group.
+#' @param timestamp,temperature <[`tidy-select`][dplyr::dplyr_tidy_select]>
+#'   Required. Columns containing `POSIXct` timestamps and numeric
+#'   temperatures. Each must identify exactly one column.
+#' @param offset,latitude,longitude,max_lag,max_gap,... Arguments forwarded
+#'   to both [minimum_temperature()] and [maximum_temperature()].
+#'
+#' @return A tibble containing the key columns (grouping columns, if any, and
+#'   `date`), `mint`, and `maxt`. Dates with an unavailable extreme have `NA`
+#'   for that value.
+#' @examples
+#' times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:71 * 3600
+#' weather <- data.frame(
+#'     timestamp = times,
+#'     temperature = 15 + 5 * cos(2 * pi * (0:71 - 18) / 24)
+#' )
+#' daily_temperature(weather, timestamp, temperature, max_gap = 3600)
+#' @export
+daily_temperature <- function(data, timestamp, temperature, offset = NULL,
+                              latitude = NULL, longitude = NULL,
+                              max_lag = 3, max_gap = 1200, ...) {
+    timestamp_quo <- rlang::enquo(timestamp)
+    temperature_quo <- rlang::enquo(temperature)
+    latitude_quo <- rlang::enquo(latitude)
+    longitude_quo <- rlang::enquo(longitude)
+
+    minima <- minimum_temperature(
+        data, timestamp = !!timestamp_quo, temperature = !!temperature_quo,
+        offset = offset, latitude = !!latitude_quo, longitude = !!longitude_quo,
+        max_lag = max_lag, max_gap = max_gap, ...
+    )
+    maxima <- maximum_temperature(
+        data, timestamp = !!timestamp_quo, temperature = !!temperature_quo,
+        offset = offset, latitude = !!latitude_quo, longitude = !!longitude_quo,
+        max_lag = max_lag, max_gap = max_gap, ...
+    )
+
+    group_columns <- dplyr::group_vars(data)
+    keys <- c(group_columns, "date")
+    minima <- dplyr::select(minima, dplyr::all_of(keys), mint = temperature)
+    maxima <- dplyr::select(maxima, dplyr::all_of(keys), maxt = temperature)
+    dplyr::full_join(minima, maxima, by = keys)
+}
