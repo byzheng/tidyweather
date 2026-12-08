@@ -46,55 +46,22 @@
 #' centered <- center_time(times, to = 6, as = 12)
 #'
 #' if (requireNamespace("ggplot2", quietly = TRUE)) {
-#'   series <- rbind(
-#'     data.frame(time = times, temperature = temperature, series = "Original"),
-#'     data.frame(time = centered, temperature = temperature,
-#'                series = "Centered (06:00 to 12:00)")
-#'   )
-#'   reference <- data.frame(
-#'     time = times[1] + c(6, 12) * 3600,
-#'     series = c("Original", "Centered (06:00 to 12:00)")
-#'   )
-#'   ggplot2::ggplot(series, ggplot2::aes(x = time, y = temperature,
-#'                                       colour = series, linetype = series)) +
-#'     ggplot2::geom_vline(data = reference, ggplot2::aes(xintercept = time,
-#'                                                        colour = series),
-#'                         linetype = "dotted", show.legend = FALSE) +
-#'     ggplot2::geom_line() +
-#'     ggplot2::geom_point(size = 1) +
-#'     ggplot2::scale_colour_manual(values = c("Original" = "#0072B2",
-#'       "Centered (06:00 to 12:00)" = "#D55E00")) +
-#'     ggplot2::scale_linetype_manual(values = c("Original" = "solid",
-#'       "Centered (06:00 to 12:00)" = "dashed")) +
-#'     ggplot2::scale_x_datetime(breaks = seq(times[1], max(centered), by = "6 hours"),
-#'                               date_labels = "%d %b\n%H:%M",
-#'                               timezone = "Australia/Brisbane") +
-#'     ggplot2::labs(title = "Centering a two-day hourly temperature series",
-#'                   x = "Local date and time (Australia/Brisbane)",
-#'                   y = "Temperature (degrees C)", colour = NULL, linetype = NULL) +
-#'     ggplot2::theme_minimal() +
-#'     ggplot2::theme(legend.position = "bottom")
-#' }
-#'
-#' # Compare the original series with each solar event centered at noon.
-#' if (requireNamespace("ggplot2", quietly = TRUE)) {
-#'   for (event in c("rise", "set", "midday", "midnight")) {
-#'     centered_solar <- center_time(times, as = 12, to = event,
-#'                                   latitude = -27.5, longitude = 153)
+#'   plot_centered <- function(centered, title, reference, coloured_reference = FALSE) {
 #'     series <- rbind(
 #'       data.frame(time = times, temperature = temperature, series = "Original"),
-#'       data.frame(time = centered_solar, temperature = temperature,
-#'                  series = "Centered")
+#'       data.frame(time = centered, temperature = temperature, series = "Centered")
 #'     )
-#'     dates <- as.Date(format(series$time, "%Y-%m-%d", tz = "Australia/Brisbane"))
-#'     reference <- data.frame(
-#'       time = as.POSIXct(paste(seq(min(dates), max(dates), by = "day"), "12:00:00"),
-#'                         tz = "Australia/Brisbane")
-#'     )
-#'     plot <- ggplot2::ggplot(series, ggplot2::aes(x = time, y = temperature,
-#'                                                colour = series, linetype = series)) +
+#'     guide <- if (coloured_reference) {
+#'       ggplot2::geom_vline(data = reference, ggplot2::aes(xintercept = time,
+#'                                                        colour = series),
+#'                           linetype = "dotted", show.legend = FALSE)
+#'     } else {
 #'       ggplot2::geom_vline(data = reference, ggplot2::aes(xintercept = time),
-#'                           colour = "grey50", linetype = "dotted") +
+#'                           colour = "grey50", linetype = "dotted")
+#'     }
+#'     ggplot2::ggplot(series, ggplot2::aes(x = time, y = temperature,
+#'                                         colour = series, linetype = series)) +
+#'       guide +
 #'       ggplot2::geom_line() +
 #'       ggplot2::geom_point(size = 1) +
 #'       ggplot2::scale_colour_manual(values = c("Original" = "#0072B2",
@@ -103,12 +70,30 @@
 #'                                                  "Centered" = "dashed")) +
 #'       ggplot2::scale_x_datetime(date_breaks = "6 hours", date_labels = "%d %b\n%H:%M",
 #'                                 timezone = "Australia/Brisbane") +
-#'       ggplot2::labs(title = paste("Centered on", event, "at noon"),
+#'       ggplot2::labs(title = title,
 #'                     x = "Local date and time (Australia/Brisbane)",
 #'                     y = "Temperature (degrees C)", colour = NULL, linetype = NULL) +
 #'       ggplot2::theme_minimal() +
 #'       ggplot2::theme(legend.position = "bottom")
-#'     print(plot)
+#'   }
+#'
+#'   reference <- data.frame(time = times[1] + c(6, 12) * 3600,
+#'                           series = c("Original", "Centered"))
+#'   print(plot_centered(centered, "Centered on 06:00 at noon",
+#'                       reference, coloured_reference = TRUE))
+#'
+#'   # Compare the original series with each solar event centered at noon.
+#'   for (event in c("rise", "set", "midday", "midnight")) {
+#'     centered_solar <- center_time(times, as = 12, to = event,
+#'                                   latitude = -27.5, longitude = 153)
+#'     dates <- as.Date(format(c(times, centered_solar), "%Y-%m-%d",
+#'                             tz = "Australia/Brisbane"))
+#'     reference <- data.frame(
+#'       time = as.POSIXct(paste(seq(min(dates), max(dates), by = "day"), "12:00:00"),
+#'                         tz = "Australia/Brisbane")
+#'     )
+#'     print(plot_centered(centered_solar, paste("Centered on", event, "at noon"),
+#'                         reference))
 #'   }
 #' }
 #' @export
