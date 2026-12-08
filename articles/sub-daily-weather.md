@@ -145,7 +145,8 @@ hours apart.
 ``` r
 
 filled <- complete_observations |>
-  interpolate_temperature(interval = "15 min", max_gap = 3)
+  interpolate_temperature(timestamp, temperature,
+                          interval = "15 min", max_gap = 3)
 
 filled |>
   filter(timestamp <= start + 3600) |>
@@ -203,7 +204,7 @@ output. Keep the original data when using this mode.
 
 grid <- complete_observations |>
   interpolate_temperature(
-    interval = "15 min", max_gap = 3, regular = TRUE
+    timestamp, temperature, interval = "15 min", max_gap = 3, regular = TRUE
   )
 
 grid |>

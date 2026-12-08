@@ -10,8 +10,8 @@ duplicate timestamps, are errors.
 ``` r
 interpolate_temperature(
   data,
-  timestamp = "timestamp",
-  temperature = "temperature",
+  timestamp,
+  temperature,
   interval = NULL,
   max_gap = 3,
   method = "linear",
@@ -39,8 +39,8 @@ interpolate_temperature_vec(
 
   \<[`tidy-select`](https://dplyr.tidyverse.org/reference/dplyr_tidy_select.html)\>
   Columns containing timestamps and temperatures. Each must select
-  exactly one different, non-grouping column. Defaults to `timestamp`
-  and `temperature`.
+  exactly one different, non-grouping column. Both arguments are
+  required.
 
 - interval:
 
@@ -135,7 +135,7 @@ weather <- data.frame(site = rep(c("A", "B"), each = 4),
                       temperature = rep(temperatures, 2))
 weather |>
   dplyr::group_by(site) |>
-  interpolate_temperature(interval = "15 min")
+  interpolate_temperature(timestamp, temperature, interval = "15 min")
 #> # A tibble: 10 × 4
 #> # Groups:   site [2]
 #>    site  timestamp           temperature interpolated
