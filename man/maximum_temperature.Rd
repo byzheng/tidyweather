@@ -48,6 +48,26 @@ weather <- data.frame(timestamp = times,
                       temperature = 15 + 5 * cos(2 * pi * (0:71 - 18) / 24))
 maximum_temperature(weather, timestamp, temperature,
                     latitude = -27.5, longitude = 153, max_gap = 3600)
+# Test for a sub-daily weather dataset
+sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
+weather <- read.csv(sub_daily)
+maxt <- maximum_temperature(
+    weather, timestamp, temperature,
+    latitude = -35.1583, longitude = 147.4575, max_gap = 3600
+)
+weather |>
+    ggplot() +
+    geom_line(aes(x = timestamp, y = temperature),color = "gray") +
+    geom_point(aes(x = timestamp, y = temperature), 
+        data = maxt, size = 4) +
+    labs(
+        x = "Timestamp",
+        y = "Temperature (°C)"
+    ) +
+    scale_shape_manual(values = c("New" = 25, "Old" = 24)) +
+    theme_bw() +
+    theme(legend.position = "inside",
+        legend.position.inside = c(0.8, 0.8))
 }
 \seealso{
 \code{\link[=minimum_temperature]{minimum_temperature()}}, \code{\link[=daily_temperature]{daily_temperature()}}

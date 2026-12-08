@@ -22,6 +22,16 @@
 #'     weather, timestamp, temperature, latitude = -27.5, longitude = 153,
 #'     max_gap = 3600
 #' )
+#' 
+#' sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
+#' weather <- read.csv(sub_daily)
+#' weather |>
+#'     daily_temperature( 
+#'         timestamp = timestamp, 
+#'         temperature = temperature, 
+#'         latitude = latitude, 
+#'         longitude = longitude
+#'     )
 #' @export
 daily_temperature <- function(data, timestamp, temperature, latitude, longitude,
                               method = "bom", ...) {

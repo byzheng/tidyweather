@@ -11,10 +11,19 @@
 #' `D` (the day it normally occurs), the minimum is labelled `D + 1` (the
 #' morning of the 9 am reading).
 #'
+#' Note: the window is half-open, so an observation at exactly 09:00 starts the
+#' next window. A fixed window can also pick an extreme from the wrong day. For
+#' example, a warm morning before 9 am on `D + 1` that is hotter than the
+#' afternoon of `D` becomes the maximum labelled `D`, matching the BoM
+#' convention. It is not corrected. The treatment of an observation at exactly
+#' 09:00 by BoM has not been verified.
+#'
 #' @param extreme `"min"` or `"max"`.
 #' @noRd
-bom_daily_extreme <- function(data, ts_quo, temp_quo, lat_quo, lon_quo,
-                              max_gap, extreme = c("min", "max")) {
+bom_daily_extreme <- function(
+    data, ts_quo, temp_quo, lat_quo, lon_quo,
+    max_gap, extreme = c("min", "max")
+) {
     extreme <- match.arg(extreme)
     if (!is.data.frame(data) || nrow(data) < 1) {
         stop("data must be a non-empty data frame")
@@ -31,7 +40,7 @@ bom_daily_extreme <- function(data, ts_quo, temp_quo, lat_quo, lon_quo,
     if (dplyr::is_grouped_df(data)) {
         return(dplyr::group_modify(data, function(df, key) {
             bom_daily_extreme(df, ts_quo, temp_quo, lat_quo, lon_quo,
-                              max_gap, extreme)
+                            max_gap, extreme)
         }, .keep = TRUE))
     }
 
@@ -85,6 +94,8 @@ bom_daily_extreme <- function(data, ts_quo, temp_quo, lat_quo, lon_quo,
     # Seconds in local standard time (no daylight saving), counted from the
     # epoch; the 9 am start of window `d` is d * 86400 + 9 * 3600.
     offset <- oz_standard_utc_offset(latitude, longitude)
+    # as.numeric(times) is the number of seconds since the epoch in UTC
+    # offset is the local standard time offset in hours
     local <- as.numeric(times) + offset * 3600
     window <- floor((local - 9 * 3600) / 86400)
     windows <- seq(min(window), max(window))
@@ -101,7 +112,7 @@ bom_daily_extreme <- function(data, ts_quo, temp_quo, lat_quo, lon_quo,
     if (any(!complete)) {
         warning("incomplete 9 am windows omitted (window start dates): ",
                 paste(format(as.Date(windows[!complete], origin = "1970-01-01")),
-                      collapse = ", "),
+                    collapse = ", "),
                 call. = FALSE)
     }
 
@@ -109,7 +120,7 @@ bom_daily_extreme <- function(data, ts_quo, temp_quo, lat_quo, lon_quo,
     eligible <- which(usable & complete[match(window, windows)])
     sign <- if (extreme == "min") 1 else -1
     ord <- eligible[order(window[eligible], sign * temp[eligible],
-                          local[eligible])]
+                        local[eligible])]
     idx <- ord[!duplicated(window[ord])]
 
     start_date <- as.Date(window[idx], origin = "1970-01-01")

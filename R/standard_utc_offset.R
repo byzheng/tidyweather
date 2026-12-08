@@ -30,9 +30,12 @@
 #' # Australian cities example
 #' 
 #' offset <- data.frame(
-#'     City = c("Brisbane", "Sydney", "Melbourne", "Hobart", "Canberra", "Adelaide", "Darwin", "Alice Springs", "Coober Pedy", "Perth", "Kalgoorlie", "Broome"),
-#'     Latitude = c(-27.47, -33.87, -37.81, -42.88, -35.28, -34.93, -12.46, -23.70, -29.01, -31.95, -30.75, -17.96),
-#'     Longitude = c(153.03, 151.21, 144.96, 147.33, 149.13, 138.60, 130.84, 133.88, 134.75, 115.86, 121.47, 122.24)
+#'     City = c("Brisbane", "Sydney", "Melbourne", "Hobart", "Canberra", "Adelaide", 
+#'               "Darwin", "Alice Springs", "Coober Pedy", "Perth", "Kalgoorlie", "Broome"),
+#'     Latitude = c(-27.47, -33.87, -37.81, -42.88, -35.28, -34.93, -12.46, -23.70, 
+#'                -29.01, -31.95, -30.75, -17.96),
+#'     Longitude = c(153.03, 151.21, 144.96, 147.33, 149.13, 138.60, 130.84, 133.88, 
+#'                134.75, 115.86, 121.47, 122.24)
 #' ) |>
 #'     dplyr::mutate(StandardUTCOffset = oz_standard_utc_offset(Latitude, Longitude)) 
 #' 
@@ -46,8 +49,10 @@
 #' oz_lines <- do.call(rbind, oz_lines)
 #' offset |>
 #'     ggplot2::ggplot() +
-#'     ggplot2::geom_path(data = oz_lines, ggplot2::aes(x = x, y = y, group = g), color = "gray") +
-#'     ggplot2::geom_text(ggplot2::aes(x = Longitude, y = Latitude, label = paste(City, StandardUTCOffset, sep = " "))) +
+#'     ggplot2::geom_path(data = oz_lines, 
+#'         ggplot2::aes(x = x, y = y, group = g), color = "gray") +
+#'     ggplot2::geom_text(ggplot2::aes(x = Longitude, y = Latitude, 
+#'         label = paste(City, StandardUTCOffset, sep = " "))) +
 #'     ggplot2::theme_bw() +
 #'     ggplot2::theme(
 #'         axis.title = ggplot2::element_blank(), 

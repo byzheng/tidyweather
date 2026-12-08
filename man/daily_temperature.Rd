@@ -53,6 +53,16 @@ daily_temperature(
     weather, timestamp, temperature, latitude = -27.5, longitude = 153,
     max_gap = 3600
 )
+
+sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
+weather <- read.csv(sub_daily)
+weather |>
+    daily_temperature( 
+        timestamp = timestamp, 
+        temperature = temperature, 
+        latitude = latitude, 
+        longitude = longitude
+    )
 }
 \seealso{
 \code{\link[=minimum_temperature]{minimum_temperature()}}, \code{\link[=maximum_temperature]{maximum_temperature()}}
