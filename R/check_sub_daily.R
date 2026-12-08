@@ -404,7 +404,7 @@ check_sub_daily_sunrise <- function(
         warning("Not enough complete days to check sunrise", call. = FALSE)
         return(character())
     }
-    minima <- minimum_temperature(
+    minima <- minimum_temperature_internal(
         data.frame(timestamp = times, temperature = values),
         "timestamp", "temperature",
         latitude = latitude, longitude = longitude, angle = 0.833,

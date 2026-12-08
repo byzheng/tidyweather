@@ -3,7 +3,7 @@ test_that("daily minima use timezone-independent solar dates", {
     temp <- 15 + 5 * cos(2 * pi * (0:71 - 18) / 24)
     weather <- data.frame(timestamp = times, temperature = temp)
 
-    plain <- suppressWarnings(minimum_temperature(
+    plain <- suppressWarnings(minimum_temperature_internal(
         weather, timestamp, temperature, latitude = -27.5, longitude = 153,
         max_gap = 3600
     ))
@@ -14,7 +14,7 @@ test_that("daily minima use timezone-independent solar dates", {
 
     other_timezone <- weather
     attr(other_timezone$timestamp, "tzone") <- "UTC"
-    other <- suppressWarnings(minimum_temperature(
+    other <- suppressWarnings(minimum_temperature_internal(
         other_timezone, timestamp, temperature, latitude = -27.5,
         longitude = 153, max_gap = 3600
     ))
@@ -33,7 +33,7 @@ test_that("latitude and longitude can be specified as columns", {
                           longitude = 153)
     
     result <- suppressWarnings(
-        minimum_temperature(weather, timestamp, temperature,
+        minimum_temperature_internal(weather, timestamp, temperature,
                             latitude = latitude, longitude = longitude,
                             max_gap = 3600))
     expect_s3_class(result$shifted_timestamp, "POSIXct")
@@ -48,7 +48,7 @@ test_that("latitude and longitude columns must contain a single unique value", {
                           latitude = c(-27.5, -28.5, -27.5, -28.5),
                           longitude = 153)
     
-    expect_error(minimum_temperature(weather, timestamp, temperature,
+    expect_error(minimum_temperature_internal(weather, timestamp, temperature,
                                      latitude = latitude, 
                                      longitude = longitude),
                  "single unique value")
@@ -62,7 +62,7 @@ test_that("a late-night minimum and inconsistent timing are flagged", {
 
     expect_warning(
         withCallingHandlers(
-            plain <- minimum_temperature(
+            plain <- minimum_temperature_internal(
                 weather, timestamp, temperature, latitude = -27.5,
                 longitude = 153, max_gap = 3600
             ),
@@ -79,16 +79,16 @@ test_that("a late-night minimum and inconsistent timing are flagged", {
 
 test_that("arguments are validated", {
     weather <- data.frame(timestamp = Sys.time() + 0:2, temperature = 1:3)
-    expect_error(minimum_temperature(weather, timestamp, temperature),
+    expect_error(minimum_temperature_internal(weather, timestamp, temperature),
                  "latitude and longitude must be specified")
-    expect_error(minimum_temperature(weather, timestamp, temperature,
+    expect_error(minimum_temperature_internal(weather, timestamp, temperature,
                                      latitude = -27), "specified")
-    expect_error(minimum_temperature(
+    expect_error(minimum_temperature_internal(
         weather, timestamp, temperature, latitude = -27, longitude = 153,
         offset = 1
     ), "unused argument")
-    expect_error(minimum_temperature(weather), "must be specified")
-    expect_error(minimum_temperature(weather, timestamp), "must be specified")
+    expect_error(minimum_temperature_internal(weather), "must be specified")
+    expect_error(minimum_temperature_internal(weather, timestamp), "must be specified")
 })
 
 
@@ -106,7 +106,7 @@ test_that("group_by runs per group with coordinates from columns", {
     result <- suppressWarnings(
         weather |>
             dplyr::group_by(location) |>
-            minimum_temperature(timestamp, temperature,
+            minimum_temperature_internal(timestamp, temperature,
                                 latitude = latitude, longitude = longitude,
                                 max_gap = 3600))
     expect_s3_class(result, "grouped_df")
@@ -114,7 +114,7 @@ test_that("group_by runs per group with coordinates from columns", {
     expect_equal(result$temperature, rep(c(10, 8), each = 2))
 
     # Same as running each group on its own
-    south <- suppressWarnings(minimum_temperature(
+    south <- suppressWarnings(minimum_temperature_internal(
         weather[weather$location == "South", ], timestamp, temperature,
         latitude = -28, longitude = 152, max_gap = 3600))
     expect_equal(result$shifted_timestamp[result$location == "South"],
@@ -134,7 +134,7 @@ test_that("group_by works with numeric coordinates and a grouping column", {
     numeric <- suppressWarnings(
         weather |>
             dplyr::group_by(site) |>
-            minimum_temperature(timestamp, temperature,
+            minimum_temperature_internal(timestamp, temperature,
                                 latitude = -27.5, longitude = 153,
                                 max_gap = 3600))
     expect_equal(nrow(numeric), 4)
@@ -143,13 +143,13 @@ test_that("group_by works with numeric coordinates and a grouping column", {
     by_lat <- suppressWarnings(
         weather |>
             dplyr::group_by(site, latitude) |>
-            minimum_temperature(timestamp, temperature,
+            minimum_temperature_internal(timestamp, temperature,
                                 latitude = latitude, longitude = longitude,
                                 max_gap = 3600))
     expect_equal(nrow(by_lat), 4)
 
     # Ungrouped data with varying coordinates is rejected
-    expect_error(minimum_temperature(weather, timestamp, temperature,
+    expect_error(minimum_temperature_internal(weather, timestamp, temperature,
                                      latitude = latitude,
                                      longitude = longitude, max_gap = 3600),
                  "single unique value")
@@ -161,7 +161,7 @@ test_that("sub-daily temperature with real example", {
     weather <- read.csv(sub_daily)
     weather$timestamp <- as.POSIXct(weather$timestamp, tz = "Australia/Brisbane")
     expect_warning(
-        min_temp <- minimum_temperature(
+        min_temp <- minimum_temperature_internal(
             weather, timestamp, temperature,
             latitude = -35.1583, 
             longitude = 147.4575,

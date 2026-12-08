@@ -1,5 +1,6 @@
-#' Daily minimum temperature from sub-daily records
+#' Solar-aligned daily minimum temperature (internal)
 #'
+#' Used by the sunrise check in [check_sub_daily_temperature()]. Not exported.
 #' Safely calculate daily minimum temperatures using solar-aligned days.
 #' Sunset is centred at noon, which places day boundaries around local
 #' sunrise. The same solar-day definition is used by [maximum_temperature()].
@@ -83,8 +84,8 @@
 #'        theme(legend.position = "inside",
 #'            legend.position.inside = c(0.8, 0.8))
 #' }
-#' @export
-minimum_temperature <- function(data, timestamp,
+#' @noRd
+minimum_temperature_internal <- function(data, timestamp,
                                 temperature,
                                 latitude, longitude, max_lag = 3,
                                 max_gap = 1200, ...) {
@@ -106,7 +107,7 @@ minimum_temperature <- function(data, timestamp,
     # grouping columns in each piece so they can be used as latitude/longitude.
     if (dplyr::is_grouped_df(data)) {
         return(dplyr::group_modify(data, function(df, key) {
-            minimum_temperature(df, timestamp = !!ts_quo,
+            minimum_temperature_internal(df, timestamp = !!ts_quo,
                                 temperature = !!temp_quo,
                                 latitude = !!lat_quo, longitude = !!lon_quo,
                                 max_lag = max_lag, max_gap = max_gap, ...)

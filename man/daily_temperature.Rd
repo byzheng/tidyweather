@@ -10,36 +10,38 @@ daily_temperature(
   temperature,
   latitude,
   longitude,
-  max_lag = 3,
-  max_gap = 1200,
+  method = "bom",
   ...
 )
 }
 \arguments{
 \item{data}{A non-empty data frame containing timestamps and temperatures.
-For grouped input, grouping columns are retained and calculations are
-performed separately for each group.}
+For a grouped data frame (see \code{\link[dplyr:group_by]{dplyr::group_by()}}) the calculation is done
+separately for each group and the grouping columns are kept in the result.}
 
 \item{timestamp, temperature}{<\code{\link[dplyr:dplyr_tidy_select]{tidy-select}}>
 Required. Columns containing \code{POSIXct} timestamps and numeric
 temperatures. Each must identify exactly one column.}
 
 \item{latitude, longitude}{Required site coordinates in degrees, given as a
-column name or a number. Each must resolve to one finite value per group.}
+column name or a number. Each must resolve to one finite value per group.
+They define the local standard time.}
 
-\item{max_lag, max_gap, ...}{Arguments forwarded to both
-\code{\link[=minimum_temperature]{minimum_temperature()}} and \code{\link[=maximum_temperature]{maximum_temperature()}}.}
+\item{method}{Algorithm used to calculate the minimum. Currently only
+\code{"bom"} (see \code{\link[=minimum_temperature_bom]{minimum_temperature_bom()}}).}
+
+\item{...}{Additional arguments passed to \code{\link[=minimum_temperature]{minimum_temperature()}} and
+\code{\link[=maximum_temperature]{maximum_temperature()}} (e.g. \code{max_gap}).}
 }
 \value{
 A tibble containing the key columns (grouping columns, if any, and
-the timezone-independent solar \code{date}), \code{mint}, and \code{maxt}. Dates with an
-unavailable extreme have \code{NA} for that value.
+\code{date}), \code{mint}, and \code{maxt}. Dates with an unavailable extreme have \code{NA}
+for that value.
 }
 \description{
-Calculate daily minimum and maximum temperatures using
-\code{\link[=minimum_temperature]{minimum_temperature()}} and \code{\link[=maximum_temperature]{maximum_temperature()}}. Dates where only one
-extreme is available are retained with \code{NA} for the unavailable value. Both
-extrema use the same solar-aligned day boundaries.
+Convert sub-daily temperatures into daily minimum and maximum temperatures
+using \code{\link[=minimum_temperature]{minimum_temperature()}} and \code{\link[=maximum_temperature]{maximum_temperature()}}. Dates where only
+one extreme is available are retained with \code{NA} for the unavailable value.
 }
 \examples{
 times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:71 * 3600
@@ -51,29 +53,7 @@ daily_temperature(
     weather, timestamp, temperature, latitude = -27.5, longitude = 153,
     max_gap = 3600
 )
-sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
-if (file.exists(sub_daily)) {
-    library(ggplot2)
-    weather <- read.csv(sub_daily)
-    weather$timestamp <- as.POSIXct(weather$timestamp, tz = "Australia/Brisbane")
-    daily <- daily_temperature(
-        weather, timestamp, temperature,
-        latitude = -35.1583, longitude = 147.4575, max_gap = 3600
-    )
-    weather |>
-       ggplot() +
-       geom_line(aes(x = timestamp, y = temperature),color = "gray") +
-       geom_hline(aes(yintercept = mint), 
-           data = daily, size = 4, color = "blue") +
-       geom_hline(aes(yintercept = maxt), 
-           data = daily, size = 4, color = "red") +
-       labs(
-           x = "Timestamp",
-           y = "Temperature (°C)"
-       ) +
-       scale_shape_manual(values = c("New" = 25, "Old" = 24)) +
-       theme_bw() +
-       theme(legend.position = "inside",
-           legend.position.inside = c(0.8, 0.8))
 }
+\seealso{
+\code{\link[=minimum_temperature]{minimum_temperature()}}, \code{\link[=maximum_temperature]{maximum_temperature()}}
 }
