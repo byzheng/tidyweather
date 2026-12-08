@@ -406,6 +406,7 @@ check_sub_daily_sunrise <- function(
     }
     minima <- minimum_temperature(
         data.frame(timestamp = times, temperature = values),
+        "timestamp", "temperature",
         latitude = latitude, longitude = longitude, angle = 0.833,
         max_gap = max_gap, max_lag = Inf
     )

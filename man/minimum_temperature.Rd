@@ -6,8 +6,8 @@
 \usage{
 minimum_temperature(
   data,
-  timestamp = timestamp,
-  temperature = temperature,
+  timestamp,
+  temperature,
   offset = NULL,
   latitude = NULL,
   longitude = NULL,
@@ -22,9 +22,8 @@ For a grouped data frame (see \code{\link[dplyr:group_by]{dplyr::group_by()}}) t
 separately for each group and the grouping columns are kept in the result.}
 
 \item{timestamp, temperature}{<\code{\link[dplyr:dplyr_tidy_select]{tidy-select}}>
-Columns containing \code{POSIXct} timestamps and numeric temperatures. Each
-must identify exactly one column. Default to columns named \code{timestamp}
-and \code{temperature}.}
+Required. Columns containing \code{POSIXct} timestamps and numeric
+temperatures. Each must identify exactly one column.}
 
 \item{offset}{Optional single number of hours (method 2) by which
 timestamps are shifted back before grouping by date.}
@@ -85,9 +84,11 @@ omitted with a warning, even if its day passes the coverage check.
 times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:47 * 3600
 weather <- data.frame(timestamp = times,
                       temperature = 15 + 5 * cos(2 * pi * (0:47 - 18) / 24))
-minimum_temperature(weather, max_gap = 3600)
-minimum_temperature(weather, offset = 6, max_gap = 3600)
-minimum_temperature(weather, latitude = -27.5, longitude = 153, max_gap = 3600)
+minimum_temperature(weather, timestamp, temperature, max_gap = 3600)
+minimum_temperature(weather, timestamp, temperature, offset = 6,
+                    max_gap = 3600)
+minimum_temperature(weather, timestamp, temperature, latitude = -27.5,
+                    longitude = 153, max_gap = 3600)
 
 # Coordinates from columns, calculated per site with group_by
 two_sites <- rbind(
@@ -95,14 +96,15 @@ two_sites <- rbind(
     cbind(weather, site = "B", lat = -28.5, lon = 152.5))
 two_sites |>
     dplyr::group_by(site) |>
-    minimum_temperature(latitude = lat, longitude = lon, max_gap = 3600)
+    minimum_temperature(timestamp, temperature,
+                        latitude = lat, longitude = lon, max_gap = 3600)
 
 sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
 if (file.exists(sub_daily)) {
     library(ggplot2)
     weather <- read.csv(sub_daily)
     weather$timestamp <- as.POSIXct(weather$timestamp, tz = "Australia/Brisbane")
-    mint <- minimum_temperature(weather, max_gap = 3600)
+    mint <- minimum_temperature(weather, timestamp, temperature, max_gap = 3600)
     weather |>
        ggplot() +
        geom_line(aes(x = timestamp, y = temperature),color = "gray") +

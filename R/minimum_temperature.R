@@ -28,9 +28,8 @@
 #'   For a grouped data frame (see [dplyr::group_by()]) the calculation is done
 #'   separately for each group and the grouping columns are kept in the result.
 #' @param timestamp,temperature <[`tidy-select`][dplyr::dplyr_tidy_select]>
-#'   Columns containing `POSIXct` timestamps and numeric temperatures. Each
-#'   must identify exactly one column. Default to columns named `timestamp`
-#'   and `temperature`.
+#'   Required. Columns containing `POSIXct` timestamps and numeric
+#'   temperatures. Each must identify exactly one column.
 #' @param offset Optional single number of hours (method 2) by which
 #'   timestamps are shifted back before grouping by date.
 #' @param latitude,longitude Optional site coordinates in degrees (method 3),
@@ -56,9 +55,11 @@
 #' times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:47 * 3600
 #' weather <- data.frame(timestamp = times,
 #'                       temperature = 15 + 5 * cos(2 * pi * (0:47 - 18) / 24))
-#' minimum_temperature(weather, max_gap = 3600)
-#' minimum_temperature(weather, offset = 6, max_gap = 3600)
-#' minimum_temperature(weather, latitude = -27.5, longitude = 153, max_gap = 3600)
+#' minimum_temperature(weather, timestamp, temperature, max_gap = 3600)
+#' minimum_temperature(weather, timestamp, temperature, offset = 6,
+#'                     max_gap = 3600)
+#' minimum_temperature(weather, timestamp, temperature, latitude = -27.5,
+#'                     longitude = 153, max_gap = 3600)
 #' 
 #' # Coordinates from columns, calculated per site with group_by
 #' two_sites <- rbind(
@@ -66,14 +67,15 @@
 #'     cbind(weather, site = "B", lat = -28.5, lon = 152.5))
 #' two_sites |>
 #'     dplyr::group_by(site) |>
-#'     minimum_temperature(latitude = lat, longitude = lon, max_gap = 3600)
+#'     minimum_temperature(timestamp, temperature,
+#'                         latitude = lat, longitude = lon, max_gap = 3600)
 #' 
 #' sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
 #' if (file.exists(sub_daily)) {
 #'     library(ggplot2)
 #'     weather <- read.csv(sub_daily)
 #'     weather$timestamp <- as.POSIXct(weather$timestamp, tz = "Australia/Brisbane")
-#'     mint <- minimum_temperature(weather, max_gap = 3600)
+#'     mint <- minimum_temperature(weather, timestamp, temperature, max_gap = 3600)
 #'     weather |>
 #'        ggplot() +
 #'        geom_line(aes(x = timestamp, y = temperature),color = "gray") +
@@ -89,8 +91,8 @@
 #'            legend.position.inside = c(0.8, 0.8))
 #' }
 #' @export
-minimum_temperature <- function(data, timestamp = timestamp,
-                                temperature = temperature,
+minimum_temperature <- function(data, timestamp,
+                                temperature,
                                 offset = NULL, latitude = NULL,
                                 longitude = NULL, max_lag = 3,
                                 max_gap = 1200, ...) {
@@ -101,7 +103,9 @@ minimum_temperature <- function(data, timestamp = timestamp,
     temp_quo <- rlang::enquo(temperature)
     lat_quo <- rlang::enquo(latitude)
     lon_quo <- rlang::enquo(longitude)
-
+    if (rlang::quo_is_missing(ts_quo) || rlang::quo_is_missing(temp_quo)) {
+        stop("timestamp and temperature columns must be specified")
+    }
     # Grouped data: run the calculation once per group. .keep = TRUE leaves the
     # grouping columns in each piece so they can be used as latitude/longitude.
     if (dplyr::is_grouped_df(data)) {
