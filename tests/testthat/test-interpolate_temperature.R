@@ -137,7 +137,7 @@ test_that("data frame interpolation retains groups and original metadata", {
     )
     grouped <- dplyr::group_by(weather, Site, .drop = FALSE)
     original <- grouped
-    result <- grouped |> interpolate_temperature()
+    result <- grouped |> interpolate_temperature(timestamp, temperature)
 
     expect_identical(grouped, original)
     expect_identical(dplyr::group_vars(result), "Site")
@@ -187,7 +187,9 @@ test_that("regular data frame output leaves long gaps missing", {
     start <- as.POSIXct("2021-06-21", tz = "UTC")
     weather <- data.frame(timestamp = start + c(0, 14400),
                           temperature = c(1, 5), quality = c("a", "b"))
-    result <- interpolate_temperature(weather, interval = "1 hour", regular = TRUE)
+    result <- interpolate_temperature(
+        weather, timestamp, temperature, interval = "1 hour", regular = TRUE
+    )
     expect_equal(result$temperature, c(1, NA, NA, NA, 5))
     expect_equal(result$quality, c("a", NA, NA, NA, "b"))
     expect_false(any(result$interpolated))
@@ -198,20 +200,27 @@ test_that("data frame interpolation validates columns and observations", {
     weather <- data.frame(timestamp = start + c(0, 900),
                           temperature = c(1, 2), site = c("A", "A"))
     expect_error(interpolate_temperature(1), "data frame")
-    expect_error(interpolate_temperature(weather, temperature = timestamp),
-                 "different column")
-    expect_error(interpolate_temperature(weather, timestamp = missing_column))
+    expect_error(interpolate_temperature(weather), "must be supplied")
     expect_error(interpolate_temperature(
-        dplyr::group_by(weather, timestamp)
+        weather, timestamp = timestamp, temperature = timestamp
+    ),
+                 "different column")
+    expect_error(interpolate_temperature(
+        weather, timestamp = missing_column, temperature = temperature
+    ))
+    expect_error(interpolate_temperature(
+        dplyr::group_by(weather, timestamp), timestamp, temperature
     ), "grouping columns")
     expect_error(interpolate_temperature(
-        transform(weather, interpolated = FALSE)
+        transform(weather, interpolated = FALSE), timestamp, temperature
     ), "already contain")
     weather$temperature[2] <- NA
-    expect_error(interpolate_temperature(weather), "non-missing")
+    expect_error(interpolate_temperature(weather, timestamp, temperature),
+                 "non-missing")
     weather$temperature[2] <- 2
     weather$timestamp[2] <- weather$timestamp[1]
-    expect_error(interpolate_temperature(weather), "duplicate")
+    expect_error(interpolate_temperature(weather, timestamp, temperature),
+                 "duplicate")
 })
 
 test_that("empty data frames retain their schema and grouping", {
@@ -219,11 +228,15 @@ test_that("empty data frames retain their schema and grouping", {
     empty <- data.frame(site = factor(character(), levels = "A"),
                         timestamp = start[FALSE], temperature = numeric())
     grouped <- dplyr::group_by(empty, site, .drop = FALSE)
-    result <- interpolate_temperature(grouped)
+    result <- interpolate_temperature(grouped, timestamp, temperature)
     expect_equal(nrow(result), 0)
     expect_identical(dplyr::group_vars(result), "site")
     expect_identical(result$timestamp, empty$timestamp)
     expect_identical(result$interpolated, logical())
-    expect_error(interpolate_temperature(grouped, max_gap = -1), "max_gap")
-    expect_equal(nrow(interpolate_temperature(dplyr::group_by(empty, site))), 0)
+    expect_error(interpolate_temperature(
+        grouped, timestamp, temperature, max_gap = -1
+    ), "max_gap")
+    expect_equal(nrow(interpolate_temperature(
+        dplyr::group_by(empty, site), timestamp, temperature
+    )), 0)
 })

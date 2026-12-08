@@ -32,8 +32,7 @@
 #' @param data A data frame, optionally grouped with [dplyr::group_by()].
 #' @param timestamp,temperature <[`tidy-select`][dplyr::dplyr_tidy_select]>
 #'   Columns containing timestamps and temperatures. Each must select exactly
-#'   one different, non-grouping column. Defaults to `timestamp` and
-#'   `temperature`.
+#'   one different, non-grouping column. Both arguments are required.
 #' @param x A vector of finite, non-missing `POSIXct` timestamps.
 #' @param y Numeric, finite, non-missing temperatures.
 #' @param interval A positive interval such as `"15 min"` or `"1 hour"`,
@@ -65,14 +64,15 @@
 #'                       temperature = rep(temperatures, 2))
 #' weather |>
 #'   dplyr::group_by(site) |>
-#'   interpolate_temperature(interval = "15 min")
+#'   interpolate_temperature(timestamp, temperature, interval = "15 min")
 #' @export
-interpolate_temperature <- function(data, timestamp = "timestamp",
-                                    temperature = "temperature", interval = NULL,
+interpolate_temperature <- function(data, timestamp, temperature, interval = NULL,
                                     max_gap = 3, method = "linear", regular = FALSE) {
     if (!is.data.frame(data)) {
         stop("data must be a data frame")
     }
+    rlang::check_required(timestamp)
+    rlang::check_required(temperature)
     if ("interpolated" %in% names(data)) {
         stop("data must not already contain an interpolated column")
     }
