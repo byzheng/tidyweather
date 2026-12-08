@@ -17,7 +17,9 @@ minimum_temperature(
 )
 }
 \arguments{
-\item{data}{A non-empty data frame containing timestamps and temperatures.}
+\item{data}{A non-empty data frame containing timestamps and temperatures.
+For a grouped data frame (see \code{\link[dplyr:group_by]{dplyr::group_by()}}) the calculation is done
+separately for each group and the grouping columns are kept in the result.}
 
 \item{timestamp, temperature}{<\code{\link[dplyr:dplyr_tidy_select]{tidy-select}}>
 Columns containing \code{POSIXct} timestamps and numeric temperatures. Each
@@ -27,8 +29,10 @@ and \code{temperature}.}
 \item{offset}{Optional single number of hours (method 2) by which
 timestamps are shifted back before grouping by date.}
 
-\item{latitude, longitude}{Optional site coordinates in degrees (method 3).
-Both must be supplied together. Not combinable with \code{offset}.}
+\item{latitude, longitude}{Optional site coordinates in degrees (method 3),
+given as a column name or a number. They must resolve to a single value
+(per group for grouped data). Both must be supplied together. Not
+combinable with \code{offset}.}
 
 \item{max_lag}{Maximum acceptable absolute lag in hours between the times
 of minima on consecutive dates; defaults to 3.}
@@ -84,6 +88,15 @@ weather <- data.frame(timestamp = times,
 minimum_temperature(weather, max_gap = 3600)
 minimum_temperature(weather, offset = 6, max_gap = 3600)
 minimum_temperature(weather, latitude = -27.5, longitude = 153, max_gap = 3600)
+
+# Coordinates from columns, calculated per site with group_by
+two_sites <- rbind(
+    cbind(weather, site = "A", lat = -27.5, lon = 153),
+    cbind(weather, site = "B", lat = -28.5, lon = 152.5))
+two_sites |>
+    dplyr::group_by(site) |>
+    minimum_temperature(latitude = lat, longitude = lon, max_gap = 3600)
+
 sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
 if (file.exists(sub_daily)) {
     library(ggplot2)
