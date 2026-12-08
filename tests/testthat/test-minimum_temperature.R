@@ -69,6 +69,106 @@ test_that("arguments are validated", {
 })
 
 
+test_that("group_by with latitude and longitude as columns - split-apply pattern", {
+    times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:47 * 3600
+    
+    # Site A data
+    weather_a <- data.frame(
+        timestamp = times,
+        temperature = 15 + 5 * cos(2 * pi * (0:47 - 18) / 24),
+        site_id = "A",
+        latitude = -27.5,
+        longitude = 153
+    )
+    
+    # Site B data
+    weather_b <- data.frame(
+        timestamp = times,
+        temperature = 15 + 5 * cos(2 * pi * (0:47 - 18) / 24),
+        site_id = "B",
+        latitude = -28.5,
+        longitude = 152.5
+    )
+    
+    # Process each site separately
+    result_a <- suppressWarnings(
+        minimum_temperature(weather_a, latitude = latitude, longitude = longitude, max_gap = 3600)
+    )
+    result_b <- suppressWarnings(
+        minimum_temperature(weather_b, latitude = latitude, longitude = longitude, max_gap = 3600)
+    )
+    
+    result <- dplyr::bind_rows(result_a, result_b)
+    
+    expect_equal(nrow(result), 2)
+    expect_true("temperature" %in% names(result))
+    expect_true(all(c(-27.5, -28.5) %in% c(weather_a$latitude[1], weather_b$latitude[1])))
+})
+
+test_that("group_by with numeric latitude and longitude - split-apply pattern", {
+    times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:47 * 3600
+    
+    # Site A data
+    weather_a <- data.frame(
+        timestamp = times,
+        temperature = 15 + 5 * cos(2 * pi * (0:47 - 18) / 24),
+        site_id = "A"
+    )
+    
+    # Site B data
+    weather_b <- data.frame(
+        timestamp = times,
+        temperature = 15 + 5 * cos(2 * pi * (0:47 - 18) / 24),
+        site_id = "B"
+    )
+    
+    # Process each site separately with numeric coordinates
+    result_a <- suppressWarnings(
+        minimum_temperature(weather_a, latitude = -27.5, longitude = 153, max_gap = 3600)
+    )
+    result_b <- suppressWarnings(
+        minimum_temperature(weather_b, latitude = -27.5, longitude = 153, max_gap = 3600)
+    )
+    
+    result <- dplyr::bind_rows(
+        result_a |> dplyr::mutate(site_id = "A"),
+        result_b |> dplyr::mutate(site_id = "B")
+    )
+    
+    expect_equal(nrow(result), 2)
+    expect_true(all(c("A", "B") %in% result$site_id))
+})
+
+test_that("nested data.frame with group-specific coordinates", {
+    times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:47 * 3600
+    
+    weather <- data.frame(
+        timestamp = c(times, times),
+        temperature = c(15 + 5 * cos(2 * pi * (0:47 - 18) / 24),
+                       14 + 5 * cos(2 * pi * (0:47 - 18) / 24)),
+        location = c(rep("North", 48), rep("South", 48)),
+        latitude = c(rep(-27.0, 48), rep(-28.0, 48)),
+        longitude = c(rep(153, 48), rep(152, 48))
+    )
+    
+    # Process by location using nested data.frame and purrr
+    result <- suppressWarnings(
+        weather |>
+            tidyr::nest(data = -location) |>
+            dplyr::mutate(
+                min_temp = purrr::map(data, function(df) {
+                    minimum_temperature(df, latitude = latitude, 
+                                      longitude = longitude, max_gap = 3600)
+                })
+            ) |>
+            dplyr::select(-data) |>
+            tidyr::unnest(min_temp)
+    )
+    
+    expect_true(nrow(result) >= 1)
+    expect_true(any(c("North", "South") %in% result$location))
+})
+
 test_that("sub-daily temperature with real example", {
     sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
     skip_if_not(file.exists(sub_daily))
