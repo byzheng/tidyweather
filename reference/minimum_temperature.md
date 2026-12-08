@@ -9,8 +9,8 @@ temperature around sunrise. Three methods are available:
 ``` r
 minimum_temperature(
   data,
-  timestamp = timestamp,
-  temperature = temperature,
+  timestamp,
+  temperature,
   offset = NULL,
   latitude = NULL,
   longitude = NULL,
@@ -24,14 +24,17 @@ minimum_temperature(
 
 - data:
 
-  A non-empty data frame containing timestamps and temperatures.
+  A non-empty data frame containing timestamps and temperatures. For a
+  grouped data frame (see
+  [`dplyr::group_by()`](https://dplyr.tidyverse.org/reference/group_by.html))
+  the calculation is done separately for each group and the grouping
+  columns are kept in the result.
 
 - timestamp, temperature:
 
   \<[`tidy-select`](https://dplyr.tidyverse.org/reference/dplyr_tidy_select.html)\>
-  Columns containing `POSIXct` timestamps and numeric temperatures. Each
-  must identify exactly one column. Default to columns named `timestamp`
-  and `temperature`.
+  Required. Columns containing `POSIXct` timestamps and numeric
+  temperatures. Each must identify exactly one column.
 
 - offset:
 
@@ -40,8 +43,10 @@ minimum_temperature(
 
 - latitude, longitude:
 
-  Optional site coordinates in degrees (method 3). Both must be supplied
-  together. Not combinable with `offset`.
+  Optional site coordinates in degrees (method 3), given as a column
+  name or a number. They must resolve to a single value (per group for
+  grouped data). Both must be supplied together. Not combinable with
+  `offset`.
 
 - max_lag:
 
@@ -103,33 +108,54 @@ its day passes the coverage check.
 times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:47 * 3600
 weather <- data.frame(timestamp = times,
                       temperature = 15 + 5 * cos(2 * pi * (0:47 - 18) / 24))
-minimum_temperature(weather, max_gap = 3600)
+minimum_temperature(weather, timestamp, temperature, max_gap = 3600)
 #> # A tibble: 2 × 7
 #>   date       temperature timestamp           shifted_timestamp    hour   lag
 #>   <date>           <dbl> <dttm>              <dttm>              <dbl> <dbl>
 #> 1 2021-06-21          10 2021-06-21 06:00:00 2021-06-21 06:00:00     6    NA
 #> 2 2021-06-22          10 2021-06-22 06:00:00 2021-06-22 06:00:00     6     0
 #> # ℹ 1 more variable: lag_ok <lgl>
-minimum_temperature(weather, offset = 6, max_gap = 3600)
+minimum_temperature(weather, timestamp, temperature, offset = 6,
+                    max_gap = 3600)
 #> Warning: incomplete days omitted: 2021-06-20, 2021-06-22
 #> # A tibble: 1 × 7
 #>   date       temperature timestamp           shifted_timestamp    hour   lag
 #>   <date>           <dbl> <dttm>              <dttm>              <dbl> <dbl>
 #> 1 2021-06-21          10 2021-06-21 06:00:00 2021-06-21 00:00:00     0    NA
 #> # ℹ 1 more variable: lag_ok <lgl>
-minimum_temperature(weather, latitude = -27.5, longitude = 153, max_gap = 3600)
+minimum_temperature(weather, timestamp, temperature, latitude = -27.5,
+                    longitude = 153, max_gap = 3600)
 #> Warning: incomplete days omitted: 2021-06-21, 2021-06-23
 #> # A tibble: 1 × 7
 #>   date       temperature timestamp           shifted_timestamp    hour   lag
 #>   <date>           <dbl> <dttm>              <dttm>              <dbl> <dbl>
 #> 1 2021-06-22          10 2021-06-22 06:00:00 2021-06-22 11:47:55  11.8    NA
 #> # ℹ 1 more variable: lag_ok <lgl>
+
+# Coordinates from columns, calculated per site with group_by
+two_sites <- rbind(
+    cbind(weather, site = "A", lat = -27.5, lon = 153),
+    cbind(weather, site = "B", lat = -28.5, lon = 152.5))
+two_sites |>
+    dplyr::group_by(site) |>
+    minimum_temperature(timestamp, temperature,
+                        latitude = lat, longitude = lon, max_gap = 3600)
+#> Warning: incomplete days omitted: 2021-06-21, 2021-06-23
+#> Warning: incomplete days omitted: 2021-06-21, 2021-06-23
+#> # A tibble: 2 × 8
+#> # Groups:   site [2]
+#>   site  date       temperature timestamp           shifted_timestamp    hour
+#>   <chr> <date>           <dbl> <dttm>              <dttm>              <dbl>
+#> 1 A     2021-06-22          10 2021-06-22 06:00:00 2021-06-22 11:47:55  11.8
+#> 2 B     2021-06-22          10 2021-06-22 06:00:00 2021-06-22 11:43:57  11.7
+#> # ℹ 2 more variables: lag <dbl>, lag_ok <lgl>
+
 sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
 if (file.exists(sub_daily)) {
     library(ggplot2)
     weather <- read.csv(sub_daily)
     weather$timestamp <- as.POSIXct(weather$timestamp, tz = "Australia/Brisbane")
-    mint <- minimum_temperature(weather, max_gap = 3600)
+    mint <- minimum_temperature(weather, timestamp, temperature, max_gap = 3600)
     weather |>
        ggplot() +
        geom_line(aes(x = timestamp, y = temperature),color = "gray") +

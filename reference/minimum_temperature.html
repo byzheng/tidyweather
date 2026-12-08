@@ -57,8 +57,8 @@ around sunrise. Three methods are available:</p>
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">minimum_temperature</span><span class="op">(</span></span>
 <span>  <span class="va">data</span>,</span>
-<span>  timestamp <span class="op">=</span> <span class="va">timestamp</span>,</span>
-<span>  temperature <span class="op">=</span> <span class="va">temperature</span>,</span>
+<span>  <span class="va">timestamp</span>,</span>
+<span>  <span class="va">temperature</span>,</span>
 <span>  offset <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  latitude <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  longitude <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -73,14 +73,15 @@ around sunrise. Three methods are available:</p>
 
 
 <dl><dt id="arg-data">data<a class="anchor" aria-label="anchor" href="#arg-data"></a></dt>
-<dd><p>A non-empty data frame containing timestamps and temperatures.</p></dd>
+<dd><p>A non-empty data frame containing timestamps and temperatures.
+For a grouped data frame (see <code><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">dplyr::group_by()</a></code>) the calculation is done
+separately for each group and the grouping columns are kept in the result.</p></dd>
 
 
 <dt id="arg-timestamp-temperature">timestamp, temperature<a class="anchor" aria-label="anchor" href="#arg-timestamp-temperature"></a></dt>
 <dd><p>&lt;<code><a href="https://dplyr.tidyverse.org/reference/dplyr_tidy_select.html" class="external-link">tidy-select</a></code>&gt;
-Columns containing <code>POSIXct</code> timestamps and numeric temperatures. Each
-must identify exactly one column. Default to columns named <code>timestamp</code>
-and <code>temperature</code>.</p></dd>
+Required. Columns containing <code>POSIXct</code> timestamps and numeric
+temperatures. Each must identify exactly one column.</p></dd>
 
 
 <dt id="arg-offset">offset<a class="anchor" aria-label="anchor" href="#arg-offset"></a></dt>
@@ -89,8 +90,10 @@ timestamps are shifted back before grouping by date.</p></dd>
 
 
 <dt id="arg-latitude-longitude">latitude, longitude<a class="anchor" aria-label="anchor" href="#arg-latitude-longitude"></a></dt>
-<dd><p>Optional site coordinates in degrees (method 3).
-Both must be supplied together. Not combinable with <code>offset</code>.</p></dd>
+<dd><p>Optional site coordinates in degrees (method 3),
+given as a column name or a number. They must resolve to a single value
+(per group for grouped data). Both must be supplied together. Not
+combinable with <code>offset</code>.</p></dd>
 
 
 <dt id="arg-max-lag">max_lag<a class="anchor" aria-label="anchor" href="#arg-max-lag"></a></dt>
@@ -146,33 +149,54 @@ omitted with a warning, even if its day passes the coverage check.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">times</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/as.POSIXlt.html" class="external-link">as.POSIXct</a></span><span class="op">(</span><span class="st">"2021-06-21"</span>, tz <span class="op">=</span> <span class="st">"Australia/Brisbane"</span><span class="op">)</span> <span class="op">+</span> <span class="fl">0</span><span class="op">:</span><span class="fl">47</span> <span class="op">*</span> <span class="fl">3600</span></span></span>
 <span class="r-in"><span><span class="va">weather</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>timestamp <span class="op">=</span> <span class="va">times</span>,</span></span>
 <span class="r-in"><span>                      temperature <span class="op">=</span> <span class="fl">15</span> <span class="op">+</span> <span class="fl">5</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">cos</a></span><span class="op">(</span><span class="fl">2</span> <span class="op">*</span> <span class="va">pi</span> <span class="op">*</span> <span class="op">(</span><span class="fl">0</span><span class="op">:</span><span class="fl">47</span> <span class="op">-</span> <span class="fl">18</span><span class="op">)</span> <span class="op">/</span> <span class="fl">24</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu">minimum_temperature</span><span class="op">(</span><span class="va">weather</span>, max_gap <span class="op">=</span> <span class="fl">3600</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">minimum_temperature</span><span class="op">(</span><span class="va">weather</span>, <span class="va">timestamp</span>, <span class="va">temperature</span>, max_gap <span class="op">=</span> <span class="fl">3600</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 2 × 7</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   date       temperature timestamp           shifted_timestamp    hour   lag</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;date&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dttm&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dttm&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span> 2021-06-21          10 2021-06-21 <span style="color: #949494;">06:00:00</span> 2021-06-21 <span style="color: #949494;">06:00:00</span>     6    <span style="color: #BB0000;">NA</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span> 2021-06-22          10 2021-06-22 <span style="color: #949494;">06:00:00</span> 2021-06-22 <span style="color: #949494;">06:00:00</span>     6     0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ 1 more variable: lag_ok &lt;lgl&gt;</span></span>
-<span class="r-in"><span><span class="fu">minimum_temperature</span><span class="op">(</span><span class="va">weather</span>, offset <span class="op">=</span> <span class="fl">6</span>, max_gap <span class="op">=</span> <span class="fl">3600</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">minimum_temperature</span><span class="op">(</span><span class="va">weather</span>, <span class="va">timestamp</span>, <span class="va">temperature</span>, offset <span class="op">=</span> <span class="fl">6</span>,</span></span>
+<span class="r-in"><span>                    max_gap <span class="op">=</span> <span class="fl">3600</span><span class="op">)</span></span></span>
 <span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>incomplete days omitted: 2021-06-20, 2021-06-22</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 1 × 7</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   date       temperature timestamp           shifted_timestamp    hour   lag</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;date&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dttm&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dttm&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span> 2021-06-21          10 2021-06-21 <span style="color: #949494;">06:00:00</span> 2021-06-21 <span style="color: #949494;">00:00:00</span>     0    <span style="color: #BB0000;">NA</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ 1 more variable: lag_ok &lt;lgl&gt;</span></span>
-<span class="r-in"><span><span class="fu">minimum_temperature</span><span class="op">(</span><span class="va">weather</span>, latitude <span class="op">=</span> <span class="op">-</span><span class="fl">27.5</span>, longitude <span class="op">=</span> <span class="fl">153</span>, max_gap <span class="op">=</span> <span class="fl">3600</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">minimum_temperature</span><span class="op">(</span><span class="va">weather</span>, <span class="va">timestamp</span>, <span class="va">temperature</span>, latitude <span class="op">=</span> <span class="op">-</span><span class="fl">27.5</span>,</span></span>
+<span class="r-in"><span>                    longitude <span class="op">=</span> <span class="fl">153</span>, max_gap <span class="op">=</span> <span class="fl">3600</span><span class="op">)</span></span></span>
 <span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>incomplete days omitted: 2021-06-21, 2021-06-23</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 1 × 7</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   date       temperature timestamp           shifted_timestamp    hour   lag</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;date&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dttm&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dttm&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span> 2021-06-22          10 2021-06-22 <span style="color: #949494;">06:00:00</span> 2021-06-22 <span style="color: #949494;">11:47:55</span>  11.8    <span style="color: #BB0000;">NA</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ 1 more variable: lag_ok &lt;lgl&gt;</span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Coordinates from columns, calculated per site with group_by</span></span></span>
+<span class="r-in"><span><span class="va">two_sites</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>    <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="va">weather</span>, site <span class="op">=</span> <span class="st">"A"</span>, lat <span class="op">=</span> <span class="op">-</span><span class="fl">27.5</span>, lon <span class="op">=</span> <span class="fl">153</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>    <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="va">weather</span>, site <span class="op">=</span> <span class="st">"B"</span>, lat <span class="op">=</span> <span class="op">-</span><span class="fl">28.5</span>, lon <span class="op">=</span> <span class="fl">152.5</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">two_sites</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>    <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by</a></span><span class="op">(</span><span class="va">site</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>    <span class="fu">minimum_temperature</span><span class="op">(</span><span class="va">timestamp</span>, <span class="va">temperature</span>,</span></span>
+<span class="r-in"><span>                        latitude <span class="op">=</span> <span class="va">lat</span>, longitude <span class="op">=</span> <span class="va">lon</span>, max_gap <span class="op">=</span> <span class="fl">3600</span><span class="op">)</span></span></span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>incomplete days omitted: 2021-06-21, 2021-06-23</span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>incomplete days omitted: 2021-06-21, 2021-06-23</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 2 × 8</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># Groups:   site [2]</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   site  date       temperature timestamp           shifted_timestamp    hour</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span> <span style="color: #949494; font-style: italic;">&lt;date&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dttm&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dttm&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span> A     2021-06-22          10 2021-06-22 <span style="color: #949494;">06:00:00</span> 2021-06-22 <span style="color: #949494;">11:47:55</span>  11.8</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span> B     2021-06-22          10 2021-06-22 <span style="color: #949494;">06:00:00</span> 2021-06-22 <span style="color: #949494;">11:43:57</span>  11.7</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ 2 more variables: lag &lt;dbl&gt;, lag_ok &lt;lgl&gt;</span></span>
+<span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">sub_daily</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="st">"hourly-example.csv"</span>, package <span class="op">=</span> <span class="st">"tidyweather"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/files.html" class="external-link">file.exists</a></span><span class="op">(</span><span class="va">sub_daily</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span></span>
 <span class="r-in"><span>    <span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span></span>
 <span class="r-in"><span>    <span class="va">weather</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.csv</a></span><span class="op">(</span><span class="va">sub_daily</span><span class="op">)</span></span></span>
 <span class="r-in"><span>    <span class="va">weather</span><span class="op">$</span><span class="va">timestamp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/as.POSIXlt.html" class="external-link">as.POSIXct</a></span><span class="op">(</span><span class="va">weather</span><span class="op">$</span><span class="va">timestamp</span>, tz <span class="op">=</span> <span class="st">"Australia/Brisbane"</span><span class="op">)</span></span></span>
-<span class="r-in"><span>    <span class="va">mint</span> <span class="op">&lt;-</span> <span class="fu">minimum_temperature</span><span class="op">(</span><span class="va">weather</span>, max_gap <span class="op">=</span> <span class="fl">3600</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    <span class="va">mint</span> <span class="op">&lt;-</span> <span class="fu">minimum_temperature</span><span class="op">(</span><span class="va">weather</span>, <span class="va">timestamp</span>, <span class="va">temperature</span>, max_gap <span class="op">=</span> <span class="fl">3600</span><span class="op">)</span></span></span>
 <span class="r-in"><span>    <span class="va">weather</span> <span class="op">|&gt;</span></span></span>
 <span class="r-in"><span>       <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>       <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_line</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>x <span class="op">=</span> <span class="va">timestamp</span>, y <span class="op">=</span> <span class="va">temperature</span><span class="op">)</span>,color <span class="op">=</span> <span class="st">"gray"</span><span class="op">)</span> <span class="op">+</span></span></span>
