@@ -75,6 +75,42 @@
 #'     ggplot2::theme_minimal() +
 #'     ggplot2::theme(legend.position = "bottom")
 #' }
+#'
+#' # Compare the original series with each solar event centered at noon.
+#' if (requireNamespace("ggplot2", quietly = TRUE)) {
+#'   for (event in c("rise", "set", "midday", "midnight")) {
+#'     centered_solar <- center_time(times, as = 12, to = event,
+#'                                   latitude = -27.5, longitude = 153)
+#'     series <- rbind(
+#'       data.frame(time = times, temperature = temperature, series = "Original"),
+#'       data.frame(time = centered_solar, temperature = temperature,
+#'                  series = "Centered")
+#'     )
+#'     dates <- as.Date(format(series$time, "%Y-%m-%d", tz = "Australia/Brisbane"))
+#'     reference <- data.frame(
+#'       time = as.POSIXct(paste(seq(min(dates), max(dates), by = "day"), "12:00:00"),
+#'                         tz = "Australia/Brisbane")
+#'     )
+#'     plot <- ggplot2::ggplot(series, ggplot2::aes(x = time, y = temperature,
+#'                                                colour = series, linetype = series)) +
+#'       ggplot2::geom_vline(data = reference, ggplot2::aes(xintercept = time),
+#'                           colour = "grey50", linetype = "dotted") +
+#'       ggplot2::geom_line() +
+#'       ggplot2::geom_point(size = 1) +
+#'       ggplot2::scale_colour_manual(values = c("Original" = "#0072B2",
+#'                                                "Centered" = "#D55E00")) +
+#'       ggplot2::scale_linetype_manual(values = c("Original" = "solid",
+#'                                                  "Centered" = "dashed")) +
+#'       ggplot2::scale_x_datetime(date_breaks = "6 hours", date_labels = "%d %b\n%H:%M",
+#'                                 timezone = "Australia/Brisbane") +
+#'       ggplot2::labs(title = paste("Centered on", event, "at noon"),
+#'                     x = "Local date and time (Australia/Brisbane)",
+#'                     y = "Temperature (degrees C)", colour = NULL, linetype = NULL) +
+#'       ggplot2::theme_minimal() +
+#'       ggplot2::theme(legend.position = "bottom")
+#'     print(plot)
+#'   }
+#' }
 #' @export
 center_time <- function(timestamps, as = 12,
                         to = c("rise", "set", "midday", "midnight"), ...) {
