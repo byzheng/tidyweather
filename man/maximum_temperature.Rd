@@ -8,9 +8,8 @@ maximum_temperature(
   data,
   timestamp,
   temperature,
-  offset = NULL,
-  latitude = NULL,
-  longitude = NULL,
+  latitude,
+  longitude,
   max_lag = 3,
   max_gap = 1200,
   ...
@@ -25,12 +24,9 @@ separately for each group and the grouping columns are kept in the result.}
 Required. Columns containing \code{POSIXct} timestamps and numeric
 temperatures. Each must identify exactly one column.}
 
-\item{offset}{Optional single number of hours by which timestamps are
-shifted back before grouping by date.}
-
-\item{latitude, longitude}{Optional site coordinates in degrees, given as a
-column name or a number. They must resolve to a single value per group.
-Both must be supplied together. Not combinable with \code{offset}.}
+\item{latitude, longitude}{Required site coordinates in degrees, given as a
+column name or a number. Each must resolve to one finite value per group.
+They are used to calculate solar events and must be supplied together.}
 
 \item{max_lag}{Maximum acceptable absolute lag in hours between the times
 of maxima on consecutive dates; defaults to 3.}
@@ -42,29 +38,23 @@ seconds (20 minutes). Use a value appropriate for the sampling interval.}
 \item{...}{Additional arguments passed to \code{\link[=center_time]{center_time()}} (e.g. \code{angle}).}
 }
 \value{
-A tibble with one row per date: \code{date} (the grouping date, in the
-shifted frame), \code{temperature} (maximum), \code{timestamp} (original timestamp
-of the maximum), \code{shifted_timestamp} (timestamp used for grouping),
-\code{hour} (decimal clock hour of the shifted timestamp), \code{lag} (hours
+A tibble with one row per solar-aligned date: \code{date} (the date in
+the shifted UTC frame), \code{temperature} (maximum), \code{timestamp} (original
+timestamp of the maximum), \code{shifted_timestamp} (timestamp used for
+grouping), \code{hour} (decimal clock hour of the shifted timestamp), \code{lag} (hours
 relative to the previous date's maximum, \code{NA} unless dates are
 consecutive) and \code{lag_ok} (\code{FALSE} if \code{abs(lag) > max_lag}). Ties use the
 earliest timestamp. Missing temperatures are not usable observations;
 missing timestamps are ignored.
 }
 \description{
-Safely calculate daily maximum temperatures. Grouping by calendar date can
-select a late-night value rather than the temperature around the afternoon
-maximum. Three methods are available:
+Safely calculate daily maximum temperatures using solar-aligned days.
+Sunset is centred at noon, which places day boundaries around local
+sunrise. The same solar-day definition is used by \code{\link[=minimum_temperature]{minimum_temperature()}}.
+Solar dates are calculated independently of the time zone attribute on
+\code{timestamp}.
 }
 \details{
-\enumerate{
-\item Default: group by calendar date in the time zone of \code{timestamp}.
-\item \code{offset}: shift timestamps back by a fixed number of hours before
-grouping by date.
-\item \code{latitude} and \code{longitude}: use \code{\link[=center_time]{center_time()}} to centre sunset at
-12:00 before grouping by date.
-}
-
 The timestamp of each maximum is stored. Consecutive daily maxima should
 occur at similar times, so the lag between the clock times of consecutive
 maxima (in the shifted frame, for consecutive dates only) is calculated
@@ -85,9 +75,6 @@ weather <- data.frame(
     timestamp = times,
     temperature = 15 + 5 * cos(2 * pi * (0:71 - 18) / 24)
 )
-maximum_temperature(weather, timestamp, temperature, max_gap = 3600)
-maximum_temperature(weather, timestamp, temperature, offset = 6,
-                    max_gap = 3600)
 maximum_temperature(weather, timestamp, temperature, latitude = -27.5,
                     longitude = 153, max_gap = 3600)
 sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
@@ -95,7 +82,10 @@ if (file.exists(sub_daily)) {
     library(ggplot2)
     weather <- read.csv(sub_daily)
     weather$timestamp <- as.POSIXct(weather$timestamp, tz = "Australia/Brisbane")
-    maxt <- maximum_temperature(weather, timestamp, temperature, max_gap = 3600)
+    maxt <- maximum_temperature(
+        weather, timestamp, temperature,
+        latitude = -35.1583, longitude = 147.4575, max_gap = 3600
+    )
     weather |>
        ggplot() +
        geom_line(aes(x = timestamp, y = temperature),color = "gray") +

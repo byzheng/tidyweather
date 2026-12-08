@@ -1,14 +1,10 @@
 #' Daily maximum temperature from sub-daily records
 #'
-#' Safely calculate daily maximum temperatures. Grouping by calendar date can
-#' select a late-night value rather than the temperature around the afternoon
-#' maximum. Three methods are available:
-#'
-#' 1. Default: group by calendar date in the time zone of `timestamp`.
-#' 2. `offset`: shift timestamps back by a fixed number of hours before
-#'    grouping by date.
-#' 3. `latitude` and `longitude`: use [center_time()] to centre sunset at
-#'    12:00 before grouping by date.
+#' Safely calculate daily maximum temperatures using solar-aligned days.
+#' Sunset is centred at noon, which places day boundaries around local
+#' sunrise. The same solar-day definition is used by [minimum_temperature()].
+#' Solar dates are calculated independently of the time zone attribute on
+#' `timestamp`.
 #'
 #' The timestamp of each maximum is stored. Consecutive daily maxima should
 #' occur at similar times, so the lag between the clock times of consecutive
@@ -30,11 +26,9 @@
 #' @param timestamp,temperature <[`tidy-select`][dplyr::dplyr_tidy_select]>
 #'   Required. Columns containing `POSIXct` timestamps and numeric
 #'   temperatures. Each must identify exactly one column.
-#' @param offset Optional single number of hours by which timestamps are
-#'   shifted back before grouping by date.
-#' @param latitude,longitude Optional site coordinates in degrees, given as a
-#'   column name or a number. They must resolve to a single value per group.
-#'   Both must be supplied together. Not combinable with `offset`.
+#' @param latitude,longitude Required site coordinates in degrees, given as a
+#'   column name or a number. Each must resolve to one finite value per group.
+#'   They are used to calculate solar events and must be supplied together.
 #' @param max_lag Maximum acceptable absolute lag in hours between the times
 #'   of maxima on consecutive dates; defaults to 3.
 #' @param max_gap Maximum gap in seconds between usable observations or
@@ -42,10 +36,10 @@
 #'   seconds (20 minutes). Use a value appropriate for the sampling interval.
 #' @param ... Additional arguments passed to [center_time()] (e.g. `angle`).
 #'
-#' @return A tibble with one row per date: `date` (the grouping date, in the
-#'   shifted frame), `temperature` (maximum), `timestamp` (original timestamp
-#'   of the maximum), `shifted_timestamp` (timestamp used for grouping),
-#'   `hour` (decimal clock hour of the shifted timestamp), `lag` (hours
+#' @return A tibble with one row per solar-aligned date: `date` (the date in
+#'   the shifted UTC frame), `temperature` (maximum), `timestamp` (original
+#'   timestamp of the maximum), `shifted_timestamp` (timestamp used for
+#'   grouping), `hour` (decimal clock hour of the shifted timestamp), `lag` (hours
 #'   relative to the previous date's maximum, `NA` unless dates are
 #'   consecutive) and `lag_ok` (`FALSE` if `abs(lag) > max_lag`). Ties use the
 #'   earliest timestamp. Missing temperatures are not usable observations;
@@ -56,9 +50,6 @@
 #'     timestamp = times,
 #'     temperature = 15 + 5 * cos(2 * pi * (0:71 - 18) / 24)
 #' )
-#' maximum_temperature(weather, timestamp, temperature, max_gap = 3600)
-#' maximum_temperature(weather, timestamp, temperature, offset = 6,
-#'                     max_gap = 3600)
 #' maximum_temperature(weather, timestamp, temperature, latitude = -27.5,
 #'                     longitude = 153, max_gap = 3600)
 #' sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
@@ -66,7 +57,10 @@
 #'     library(ggplot2)
 #'     weather <- read.csv(sub_daily)
 #'     weather$timestamp <- as.POSIXct(weather$timestamp, tz = "Australia/Brisbane")
-#'     maxt <- maximum_temperature(weather, timestamp, temperature, max_gap = 3600)
+#'     maxt <- maximum_temperature(
+#'         weather, timestamp, temperature,
+#'         latitude = -35.1583, longitude = 147.4575, max_gap = 3600
+#'     )
 #'     weather |>
 #'        ggplot() +
 #'        geom_line(aes(x = timestamp, y = temperature),color = "gray") +
@@ -83,8 +77,7 @@
 #' }
 #' @export
 maximum_temperature <- function(data, timestamp, temperature,
-                                offset = NULL, latitude = NULL,
-                                longitude = NULL, max_lag = 3,
+                                latitude, longitude, max_lag = 3,
                                 max_gap = 1200, ...) {
     if (!is.data.frame(data) || nrow(data) < 1) {
         stop("data must be a non-empty data frame")
@@ -96,10 +89,14 @@ maximum_temperature <- function(data, timestamp, temperature,
     if (rlang::quo_is_missing(ts_quo) || rlang::quo_is_missing(temp_quo)) {
         stop("timestamp and temperature columns must be specified")
     }
+    if (rlang::quo_is_missing(lat_quo) || rlang::quo_is_missing(lon_quo) ||
+        rlang::quo_is_null(lat_quo) || rlang::quo_is_null(lon_quo)) {
+        stop("latitude and longitude must be specified")
+    }
     if (dplyr::is_grouped_df(data)) {
         return(dplyr::group_modify(data, function(df, key) {
             maximum_temperature(df, timestamp = !!ts_quo,
-                                temperature = !!temp_quo, offset = offset,
+                                temperature = !!temp_quo,
                                 latitude = !!lat_quo, longitude = !!lon_quo,
                                 max_lag = max_lag, max_gap = max_gap, ...)
         }, .keep = TRUE))
@@ -146,18 +143,6 @@ maximum_temperature <- function(data, timestamp, temperature,
         !is.finite(max_gap) || max_gap <= 0) {
         stop("max_gap must be a single positive finite number of seconds")
     }
-    use_solar <- !is.null(latitude) || !is.null(longitude)
-    if (use_solar && (is.null(latitude) || is.null(longitude))) {
-        stop("latitude and longitude must be supplied together")
-    }
-    if (use_solar && !is.null(offset)) {
-        stop("offset cannot be combined with latitude and longitude")
-    }
-    if (!is.null(offset) && (!is.numeric(offset) || length(offset) != 1L ||
-                            !is.finite(offset))) {
-        stop("offset must be a single finite number of hours")
-    }
-
     if (any(!is.finite(as.numeric(times)[!is.na(times)])) ||
         any(!is.finite(temp[!is.na(temp)]))) {
         stop("non-missing timestamps and temperatures must be finite")
@@ -168,19 +153,10 @@ maximum_temperature <- function(data, timestamp, temperature,
     }
     times <- times[present]
     temp <- temp[present]
-    tz <- attr(times, "tzone")
-    if (is.null(tz) || identical(tz, "")) {
-        tz <- Sys.timezone()
-    }
-
-    shifted <- if (use_solar) {
-        center_time(times, as = 12, to = "set",
-                    latitude = latitude, longitude = longitude, ...)
-    } else if (!is.null(offset)) {
-        times - offset * 3600
-    } else {
-        times
-    }
+    solar_times <- as.POSIXct(as.numeric(times), origin = "1970-01-01", tz = "UTC")
+    shifted <- center_time(solar_times, as = 12, to = "set",
+                           latitude = latitude, longitude = longitude, ...)
+    tz <- "UTC"
     date <- as.Date(format(shifted, "%Y-%m-%d", tz = tz))
     days <- seq(min(date), max(date), by = "day")
     boundaries <- as.POSIXct(paste(c(days, max(days) + 1), "00:00:00"),

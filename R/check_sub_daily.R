@@ -414,7 +414,8 @@ check_sub_daily_sunrise <- function(
         warning("Not enough complete days to check sunrise", call. = FALSE)
         return(character())
     }
-    dawn <- sun_rise_set(minima$date, latitude, longitude, timezone = timezone,
+    minimum_dates <- as.Date(format(minima$timestamp, "%Y-%m-%d", tz = timezone))
+    dawn <- sun_rise_set(minimum_dates, latitude, longitude, timezone = timezone,
                         angle = 0.833, flag = "rise")
     bad_fraction <- mean(abs(as.numeric(minima$timestamp) - as.numeric(dawn)) >
                             sunrise_tolerance)

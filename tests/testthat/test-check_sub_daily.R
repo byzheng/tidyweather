@@ -306,26 +306,26 @@ test_that("sunrise check uses the configurable bad-day fraction", {
                  "sunrise_bad_fraction")
 })
 
-test_that("sunrise-centered minima avoid midnight grouping artifacts", {
+test_that("solar-day grouping detects a late-night minimum", {
     weather <- make_dawn_weather(-27.5, 153)
     weather$temperature[weather$temperature == 12] <- 20
     dates <- as.Date(format(weather$timestamp, "%Y-%m-%d", tz = "Australia/Brisbane"))
     target <- dates == as.Date("2021-06-22")
     weather$temperature[target] <- weather$temperature[target] + 2
     weather$temperature[target & format(weather$timestamp, "%H:%M") == "23:45"] <- 11
-    expect_true(ignore_partial_days(check_sub_daily_temperature(
+    expect_match(ignore_partial_days(check_sub_daily_temperature(
         weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 900,
         sunrise_bad_fraction = 0
-    )))
+    )), "25% daily temperature minima away from sunrise")
 })
 
 test_that("sunrise check uses the earliest tied minimum", {
     weather <- make_dawn_weather(-27.5, 153)
     minima <- which(weather$temperature == 10)
     weather$temperature[minima - 12L] <- 10
-    expect_match(ignore_partial_days(check_sub_daily_temperature(
+    expect_true(ignore_partial_days(check_sub_daily_temperature(
         weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 900
-    )), "100% daily temperature minima away from sunrise")
+    )))
 })
 
 test_that("sunrise check warns for incomplete and missing data", {

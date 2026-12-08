@@ -1,25 +1,27 @@
-test_that("daily minima use plain, offset and sunrise-centred dates", {
+test_that("daily minima use timezone-independent solar dates", {
     times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:71 * 3600
     temp <- 15 + 5 * cos(2 * pi * (0:71 - 18) / 24)
     weather <- data.frame(timestamp = times, temperature = temp)
 
-    plain <- minimum_temperature(weather, timestamp, temperature, max_gap = 3600)
-    expect_equal(nrow(plain), 3)
-    expect_equal(plain$hour, rep(6, 3))
-    expect_equal(plain$temperature, rep(10, 3))
+    plain <- suppressWarnings(minimum_temperature(
+        weather, timestamp, temperature, latitude = -27.5, longitude = 153,
+        max_gap = 3600
+    ))
+    expect_equal(nrow(plain), 2)
+    expect_equal(as.numeric(plain$timestamp), as.numeric(times[c(7, 31)]))
+    expect_equal(plain$temperature, rep(10, 2))
     expect_true(all(plain$lag_ok))
 
-    shifted <- suppressWarnings(minimum_temperature(weather, timestamp, temperature,
-                                                     offset = 3, max_gap = 3600))
-    expect_equal(shifted$hour, rep(3, nrow(shifted)))
-    expect_equal(format(shifted$timestamp[1], "%H"), "06")
+    other_timezone <- weather
+    attr(other_timezone$timestamp, "tzone") <- "UTC"
+    other <- suppressWarnings(minimum_temperature(
+        other_timezone, timestamp, temperature, latitude = -27.5,
+        longitude = 153, max_gap = 3600
+    ))
+    expect_identical(plain$date, other$date)
+    expect_equal(as.numeric(plain$timestamp), as.numeric(other$timestamp))
 
-    solar <- suppressWarnings(
-        minimum_temperature(weather, timestamp, temperature,
-                            latitude = -27.5, longitude = 153,
-                            max_gap = 3600))
-    expect_s3_class(solar$shifted_timestamp, "POSIXct")
-    expect_equal(solar$temperature[2], 10)
+    expect_s3_class(plain$shifted_timestamp, "POSIXct")
 })
 
 test_that("latitude and longitude can be specified as columns", {
@@ -58,20 +60,33 @@ test_that("a late-night minimum and inconsistent timing are flagged", {
     temp[24] <- 5
     weather <- data.frame(timestamp = times, temperature = temp)
 
-    expect_warning(plain <- minimum_temperature(weather, timestamp, temperature,
-                                                max_gap = 3600),
-                   "differ by more")
-    expect_equal(plain$hour[1], 23)
-    expect_false(plain$lag_ok[2])
+    expect_warning(
+        withCallingHandlers(
+            plain <- minimum_temperature(
+                weather, timestamp, temperature, latitude = -27.5,
+                longitude = 153, max_gap = 3600
+            ),
+            warning = function(warning) {
+                if (grepl("incomplete days omitted", conditionMessage(warning))) {
+                    invokeRestart("muffleWarning")
+                }
+            }
+        ),
+        "differ by more"
+    )
+    expect_false(all(plain$lag_ok))
 })
 
 test_that("arguments are validated", {
     weather <- data.frame(timestamp = Sys.time() + 0:2, temperature = 1:3)
+    expect_error(minimum_temperature(weather, timestamp, temperature),
+                 "latitude and longitude must be specified")
     expect_error(minimum_temperature(weather, timestamp, temperature,
-                                     latitude = -27), "together")
-    expect_error(minimum_temperature(weather, timestamp, temperature,
-                                     offset = 1, latitude = -27,
-                                     longitude = 153), "combined")
+                                     latitude = -27), "specified")
+    expect_error(minimum_temperature(
+        weather, timestamp, temperature, latitude = -27, longitude = 153,
+        offset = 1
+    ), "unused argument")
     expect_error(minimum_temperature(weather), "must be specified")
     expect_error(minimum_temperature(weather, timestamp), "must be specified")
 })
@@ -145,8 +160,6 @@ test_that("sub-daily temperature with real example", {
     skip_if_not(file.exists(sub_daily))
     weather <- read.csv(sub_daily)
     weather$timestamp <- as.POSIXct(weather$timestamp, tz = "Australia/Brisbane")
-    expect_warning(min_temp <- minimum_temperature(weather, timestamp, temperature),
-                   "differ by more")
     expect_warning(
         min_temp <- minimum_temperature(
             weather, timestamp, temperature,

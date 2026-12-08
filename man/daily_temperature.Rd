@@ -8,9 +8,8 @@ daily_temperature(
   data,
   timestamp,
   temperature,
-  offset = NULL,
-  latitude = NULL,
-  longitude = NULL,
+  latitude,
+  longitude,
   max_lag = 3,
   max_gap = 1200,
   ...
@@ -25,18 +24,22 @@ performed separately for each group.}
 Required. Columns containing \code{POSIXct} timestamps and numeric
 temperatures. Each must identify exactly one column.}
 
-\item{offset, latitude, longitude, max_lag, max_gap, ...}{Arguments forwarded
-to both \code{\link[=minimum_temperature]{minimum_temperature()}} and \code{\link[=maximum_temperature]{maximum_temperature()}}.}
+\item{latitude, longitude}{Required site coordinates in degrees, given as a
+column name or a number. Each must resolve to one finite value per group.}
+
+\item{max_lag, max_gap, ...}{Arguments forwarded to both
+\code{\link[=minimum_temperature]{minimum_temperature()}} and \code{\link[=maximum_temperature]{maximum_temperature()}}.}
 }
 \value{
 A tibble containing the key columns (grouping columns, if any, and
-\code{date}), \code{mint}, and \code{maxt}. Dates with an unavailable extreme have \code{NA}
-for that value.
+the timezone-independent solar \code{date}), \code{mint}, and \code{maxt}. Dates with an
+unavailable extreme have \code{NA} for that value.
 }
 \description{
 Calculate daily minimum and maximum temperatures using
 \code{\link[=minimum_temperature]{minimum_temperature()}} and \code{\link[=maximum_temperature]{maximum_temperature()}}. Dates where only one
-extreme is available are retained with \code{NA} for the unavailable value.
+extreme is available are retained with \code{NA} for the unavailable value. Both
+extrema use the same solar-aligned day boundaries.
 }
 \examples{
 times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:71 * 3600
@@ -44,13 +47,19 @@ weather <- data.frame(
     timestamp = times,
     temperature = 15 + 5 * cos(2 * pi * (0:71 - 18) / 24)
 )
-daily_temperature(weather, timestamp, temperature, max_gap = 3600)
+daily_temperature(
+    weather, timestamp, temperature, latitude = -27.5, longitude = 153,
+    max_gap = 3600
+)
 sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
 if (file.exists(sub_daily)) {
     library(ggplot2)
     weather <- read.csv(sub_daily)
     weather$timestamp <- as.POSIXct(weather$timestamp, tz = "Australia/Brisbane")
-    daily <- daily_temperature(weather, timestamp, temperature, max_gap = 3600)
+    daily <- daily_temperature(
+        weather, timestamp, temperature,
+        latitude = -35.1583, longitude = 147.4575, max_gap = 3600
+    )
     weather |>
        ggplot() +
        geom_line(aes(x = timestamp, y = temperature),color = "gray") +
