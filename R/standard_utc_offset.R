@@ -11,8 +11,13 @@
 #'
 #' Queensland north of 26 degrees S between 138 and 141 degrees E uses UTC+10,
 #' and the Broken Hill area of New South Wales (approximately 141 to 142
-#' degrees E and 31 to 32.5 degrees S) uses UTC+9.5. Offshore territories and
-#' locations outside mainland Australia and Tasmania are not supported.
+#' degrees E and 31 to 32.5 degrees S) uses UTC+9.5.
+#'
+#' Coordinates must lie within 112 to 154 degrees E and 44 to 9 degrees S,
+#' which covers mainland Australia, Tasmania and nearby islands (for example
+#' King Island and the Torres Strait Islands). Locations outside this range,
+#' such as Lord Howe, Norfolk, Christmas, Cocos (Keeling) and Macquarie
+#' Islands, are not supported and give an error.
 #'
 #' @param latitude,longitude Coordinates in degrees (numeric vectors of the
 #'   same length, or one of them of length one).
