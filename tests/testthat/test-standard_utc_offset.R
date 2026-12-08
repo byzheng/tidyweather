@@ -27,7 +27,7 @@ test_that("borders and exceptions are handled", {
     expect_equal(standard_utc_offset(-31.56, 143.38), 10)
     # Vectorised
     expect_equal(standard_utc_offset(c(-27.47, -31.95), c(153.03, 115.86)),
-                 c(10, 8))
+                c(10, 8))
 })
 
 test_that("coordinates are validated", {
