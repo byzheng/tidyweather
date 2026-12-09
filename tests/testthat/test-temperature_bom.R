@@ -200,3 +200,57 @@ test_that("minimum_temperature and maximum_temperature dispatch by method", {
                                      latitude = -27.5, longitude = 153,
                                      method = "other"), "should be")
 })
+
+test_that("daily extrema match the supplied sub-daily weather observations", {
+    path <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
+    expect_true(nzchar(path))
+    weather <- read.csv(path)
+    expect_error(
+        minima <- minimum_temperature(
+            weather, timestamp, temperature, latitude = -35.1583,
+            longitude = 147.4575, max_gap = 3600
+        ),
+        "timestamp must be a POSIXct column"
+    )
+    expect_error(
+        maxima <- maximum_temperature(
+            weather, timestamp, temperature, latitude = -35.1583,
+            longitude = 147.4575, max_gap = 3600
+        ),
+        "timestamp must be a POSIXct column"
+    )
+    
+    weather$timestamp <- as.POSIXct(weather$timestamp, tz = "Australia/Brisbane")
+
+    expect_warning(
+        minima <- minimum_temperature(
+            weather, timestamp, temperature, latitude = -35.1583,
+            longitude = 147.4575, max_gap = 3600
+        ),
+        "incomplete 9 am windows omitted.*2025-05-25.*2025-05-30"
+    )
+    expect_equal(minima$date, as.Date(c("2025-05-27", "2025-05-28",
+                                        "2025-05-29", "2025-05-30")))
+    expect_equal(minima$temperature, c(7.31, 6.87, 6.82, 3.01))
+    expect_equal(
+        format(minima$timestamp, "%Y-%m-%d %H:%M:%S", tz = "Australia/Brisbane"),
+        c("2025-05-26 23:51:30", "2025-05-28 03:08:01",
+            "2025-05-29 01:40:00", "2025-05-30 01:33:16")
+    )
+
+    expect_warning(
+        maxima <- maximum_temperature(
+            weather, timestamp, temperature, latitude = -35.1583,
+            longitude = 147.4575, max_gap = 3600
+        ),
+        "incomplete 9 am windows omitted.*2025-05-25.*2025-05-30"
+    )
+    expect_equal(maxima$date, as.Date(c("2025-05-26", "2025-05-27",
+                                        "2025-05-28", "2025-05-29")))
+    expect_equal(maxima$temperature, c(21.73, 15.58, 13.2, 15.29))
+    expect_equal(
+        format(maxima$timestamp, "%Y-%m-%d %H:%M:%S", tz = "Australia/Brisbane"),
+        c("2025-05-26 10:28:29", "2025-05-27 11:43:03",
+            "2025-05-29 08:57:10", "2025-05-30 08:51:38")
+    )
+})

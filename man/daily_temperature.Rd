@@ -55,13 +55,15 @@ daily_temperature(
 )
 
 sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
-weather <- read.csv(sub_daily)
+weather <- read.csv(sub_daily) |>
+  dplyr::mutate(timestamp = as.POSIXct(timestamp, 
+       tz = "Australia/Brisbane"))
 weather |>
     daily_temperature( 
         timestamp = timestamp, 
         temperature = temperature, 
-        latitude = latitude, 
-        longitude = longitude
+        latitude = -35.1583, 
+        longitude = 147.4575
     )
 }
 \seealso{

@@ -40,7 +40,7 @@ weather_options <- optree::create_options_manager(
     defaults = list(
         quality = list(
             temperature = list(
-                range = c(-50, 50)
+                range = c(-20, 40)
             )
         ),
         extreme = list(
@@ -50,6 +50,7 @@ weather_options <- optree::create_options_manager(
     ),
     validators = list(
         "extreme.frost_threshold" = optree::v_numeric_range(-10, 10),
-        "require_full_year" = optree::v_logical_scalar()
+        "require_full_year" = optree::v_logical_scalar(),
+        "quality.temperature.range" = optree::v_numeric_vector(min_len = 2)
     )
 )

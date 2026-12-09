@@ -18,22 +18,24 @@
 #'                     latitude = -27.5, longitude = 153, max_gap = 3600)
 #' # Test for a sub-daily weather dataset
 #' sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
-#' weather <- read.csv(sub_daily)
+#' weather <- read.csv(sub_daily) |>
+#'   dplyr::mutate(timestamp = as.POSIXct(timestamp, 
+#'        tz = "Australia/Brisbane"))
 #' mint <- minimum_temperature(
 #'     weather, timestamp, temperature,
 #'     latitude = -35.1583, longitude = 147.4575, max_gap = 3600
 #' )
 #' weather |>
-#'     ggplot() +
-#'     geom_line(aes(x = timestamp, y = temperature),color = "gray") +
-#'     geom_point(aes(x = timestamp, y = temperature), 
+#'     ggplot2::ggplot() +
+#'     ggplot2::geom_line(ggplot2::aes(x = timestamp, y = temperature),color = "gray") +
+#'     ggplot2::geom_point(ggplot2::aes(x = timestamp, y = temperature), 
 #'         data = mint, size = 4) +
-#'     labs(
+#'     ggplot2::labs(
 #'         x = "Timestamp",
 #'         y = "Temperature (°C)"
 #'     ) +
-#'     theme_bw() +
-#'     theme(legend.position = "inside",
+#'     ggplot2::theme_bw() +
+#'     ggplot2::theme(legend.position = "inside",
 #'         legend.position.inside = c(0.8, 0.8))
 #' @export
 minimum_temperature <- function(data, timestamp, temperature,
