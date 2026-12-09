@@ -12,7 +12,9 @@ thermaltime_validator <- function(value) {
 #'
 #' @section Available Options:
 #' \describe{
-#'   \item{quality.temperature.range}{Inclusive temperature bounds for sub-daily checks. Default: c(-20, 40)}
+#'   \item{quality.temperature.range}{Inclusive temperature bounds for sub-daily checks. Default: c(-20, 50)}
+#'   \item{quality.temperature.slope_limit}{Maximum absolute temperature slope in degrees Celsius per hour. Default: 5}
+#'   \item{quality.temperature.curvature_limit}{Maximum absolute change between consecutive slopes in degrees Celsius per hour. Default: 5}
 #'   \item{extreme.frost_threshold}{Frost threshold for extreme weather events. Default: 0}
 #'   \item{require_full_year}{Whether to require a full year of data for certain calculations. Default: TRUE}
 #' }
@@ -42,8 +44,8 @@ weather_options <- optree::create_options_manager(
         quality = list(
             temperature = list(
                 range = c(-20, 50),
-                slope_limit = 5,
-                curvature_limit = 5
+                slope_limit = 20,
+                curvature_limit = 500
             )
         ),
         extreme = list(

@@ -2,7 +2,7 @@
 #'
 #' Check timestamps and temperatures together or independently. Timestamp
 #' checks detect duplicates and unexpected sampling intervals. Temperature
-#' checks detect missing values and extremes, and optionally rapid changes and
+#' checks detect missing values, extremes, rapid changes, and optionally
 #' daily minima away from sunrise. Records are not changed or filled.
 #' Temperature-only checks require timestamps but do not report timestamp
 #' duplicates or unexpected intervals; use the timestamp check for those.
@@ -40,8 +40,10 @@
 #'   the difference between consecutive slopes, not a second derivative.
 #'   Its value depends on the sampling interval. Only consecutive, non-missing
 #'   observations within the accepted interval are used. Observations at duplicate timestamps
-#'   are excluded from these checks. If a limit is `NULL`, that check is
-#'   skipped.
+#'   are excluded from these checks. The defaults are
+#'   `weather_options$get("quality.temperature.slope_limit")` and
+#'   `weather_options$get("quality.temperature.curvature_limit")`, respectively.
+#'   If a limit is `NULL`, that check is skipped.
 #' @param latitude,longitude Optional site coordinates, as numeric values or
 #'   expressions evaluated in `data`, such as column names. Each must contain
 #'   exactly one unique finite value per group. Use `.env` to refer explicitly
@@ -92,7 +94,8 @@
 #' )
 #' sites |>
 #'   dplyr::group_by(site) |>
-#'   assert_sub_daily(latitude = site_latitude, longitude = site_longitude)
+#'   assert_sub_daily(latitude = site_latitude, longitude = site_longitude,
+#'                    slope_limit = NULL, curvature_limit = NULL)
 #'
 #' # Invalid data return a diagnostic string from the check function.
 #' observations$air_temp[2] <- NA
@@ -103,7 +106,8 @@ check_sub_daily <- function(
     data, timestamp = "timestamp", temperature = "temperature",
     sampling_interval = c(600, 1200),
     temperature_range = weather_options$get("quality.temperature.range"),
-    slope_limit = NULL, curvature_limit = NULL,
+    slope_limit = weather_options$get("quality.temperature.slope_limit"),
+    curvature_limit = weather_options$get("quality.temperature.curvature_limit"),
     latitude = NULL, longitude = NULL,
     sunrise_tolerance = 10800, sunrise_bad_fraction = 0.5
 ) {
@@ -122,7 +126,8 @@ assert_sub_daily <- function(
     data, timestamp = "timestamp", temperature = "temperature",
     sampling_interval = c(600, 1200),
     temperature_range = weather_options$get("quality.temperature.range"),
-    slope_limit = NULL, curvature_limit = NULL,
+    slope_limit = weather_options$get("quality.temperature.slope_limit"),
+    curvature_limit = weather_options$get("quality.temperature.curvature_limit"),
     latitude = NULL, longitude = NULL,
     sunrise_tolerance = 10800, sunrise_bad_fraction = 0.5
 ) {
@@ -169,7 +174,8 @@ check_sub_daily_temperature <- function(
     data, timestamp = "timestamp", temperature = "temperature",
     sampling_interval = c(600, 1200),
     temperature_range = weather_options$get("quality.temperature.range"),
-    slope_limit = NULL, curvature_limit = NULL,
+    slope_limit = weather_options$get("quality.temperature.slope_limit"),
+    curvature_limit = weather_options$get("quality.temperature.curvature_limit"),
     latitude = NULL, longitude = NULL, sunrise_tolerance = 10800,
     sunrise_bad_fraction = 0.5
 ) {
@@ -188,7 +194,8 @@ assert_sub_daily_temperature <- function(
     data, timestamp = "timestamp", temperature = "temperature",
     sampling_interval = c(600, 1200),
     temperature_range = weather_options$get("quality.temperature.range"),
-    slope_limit = NULL, curvature_limit = NULL,
+    slope_limit = weather_options$get("quality.temperature.slope_limit"),
+    curvature_limit = weather_options$get("quality.temperature.curvature_limit"),
     latitude = NULL, longitude = NULL, sunrise_tolerance = 10800,
     sunrise_bad_fraction = 0.5
 ) {

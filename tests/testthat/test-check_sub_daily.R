@@ -1,6 +1,6 @@
 test_that("independent checks and assertions work in pipelines", {
     times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + c(0, 600, 1800)
-    weather <- data.frame(observed_at = times, air_temp = c(10, 11, 12))
+    weather <- data.frame(observed_at = times, air_temp = c(10, 10.5, 11))
 
     expect_true(check_sub_daily_times(weather["observed_at"], timestamp = observed_at))
     expect_true(check_sub_daily_temperature(weather, timestamp = observed_at,
@@ -96,7 +96,8 @@ test_that("grouped dawn checks use each group's daily minimum", {
     weather <- rbind(data.frame(site = "a", a), data.frame(site = "b", b))
     grouped <- dplyr::group_by(weather, site)
     result <- ignore_partial_days(check_sub_daily_temperature(
-        grouped, latitude = -27.5, longitude = 153, sunrise_tolerance = 900
+        grouped, latitude = -27.5, longitude = 153, sunrise_tolerance = 900,
+        slope_limit = NULL, curvature_limit = NULL
     ))
     expect_match(result, "site = b: 100% daily temperature minima away from sunrise")
     expect_false(grepl("site = a", result))
@@ -112,17 +113,22 @@ test_that("coordinate columns are evaluated separately for each group", {
     grouped <- dplyr::group_by(weather, site)
 
     expect_true(ignore_partial_days(check_sub_daily(grouped, latitude = site_latitude,
-                                longitude = site_longitude, sunrise_tolerance = 900)))
+                                longitude = site_longitude, sunrise_tolerance = 900,
+                                slope_limit = NULL, curvature_limit = NULL)))
     expect_true(ignore_partial_days(check_sub_daily_temperature(grouped, latitude = site_latitude,
-                                            longitude = site_longitude, sunrise_tolerance = 900)))
+                                            longitude = site_longitude, sunrise_tolerance = 900,
+                                            slope_limit = NULL, curvature_limit = NULL)))
     expect_identical(ignore_partial_days(assert_sub_daily(grouped, latitude = site_latitude,
-                                     longitude = site_longitude, sunrise_tolerance = 900)), grouped)
+                                     longitude = site_longitude, sunrise_tolerance = 900,
+                                     slope_limit = NULL, curvature_limit = NULL)), grouped)
     expect_identical(ignore_partial_days(assert_sub_daily_temperature(
-        grouped, latitude = site_latitude, longitude = site_longitude, sunrise_tolerance = 900
+        grouped, latitude = site_latitude, longitude = site_longitude, sunrise_tolerance = 900,
+        slope_limit = NULL, curvature_limit = NULL
     )), grouped)
     expect_true(ignore_partial_days(check_sub_daily(weather[weather$site == "a", ],
                                 latitude = site_latitude, longitude = site_longitude,
-                                sunrise_tolerance = 900)))
+                                sunrise_tolerance = 900,
+                                slope_limit = NULL, curvature_limit = NULL)))
 
     grouped$site_latitude[2] <- -28
     expect_error(assert_sub_daily(grouped, latitude = site_latitude,
@@ -145,10 +151,11 @@ test_that("coordinate expressions retain support for external numeric values", {
     longitude_value <- 153
 
     expect_true(ignore_partial_days(check_sub_daily(weather, latitude = .env$latitude_value,
-                                longitude = longitude_value, sunrise_tolerance = 900)))
+                                longitude = longitude_value, sunrise_tolerance = 900,
+                                slope_limit = NULL, curvature_limit = NULL)))
     expect_true(ignore_partial_days(assert_sub_daily_temperature(
         weather, latitude = .env$latitude_value, longitude = longitude_value,
-        sunrise_tolerance = 900
+        sunrise_tolerance = 900, slope_limit = NULL, curvature_limit = NULL
     )) |> identical(weather))
     expect_error(check_sub_daily(weather, latitude = missing_coordinate, longitude = 153),
                  "missing_coordinate")
@@ -250,10 +257,10 @@ test_that("slope and slope change limits use degrees per hour", {
 test_that("temperature range defaults to the current weather option", {
     original <- weather_options$get("quality.temperature.range")
     on.exit(weather_options$set("quality.temperature.range" = original))
-    weather_options$set("quality.temperature.range" = c(-20, 40))
+    weather_options$set("quality.temperature.range" = c(-20, 10))
     weather <- data.frame(
         timestamp = as.POSIXct("2021-06-21", tz = "UTC") + c(0, 900),
-        temperature = c(10, 45)
+        temperature = c(10, 10.1)
     )
 
     expect_match(check_sub_daily(weather), "outside the allowed range")
@@ -269,14 +276,48 @@ test_that("temperature range defaults to the current weather option", {
 
     expect_true(check_sub_daily(weather, temperature_range = NULL))
     expect_true(check_sub_daily_temperature(weather, temperature_range = NULL))
-    expect_match(check_sub_daily(weather, temperature_range = c(0, 40)),
+    expect_match(check_sub_daily(weather, temperature_range = c(0, 10)),
                  "outside the allowed range")
+})
+
+test_that("slope and curvature limits default to the current weather options", {
+    original_slope <- weather_options$get("quality.temperature.slope_limit")
+    original_curvature <- weather_options$get("quality.temperature.curvature_limit")
+    on.exit(weather_options$set(
+        "quality.temperature.slope_limit" = original_slope,
+        "quality.temperature.curvature_limit" = original_curvature
+    ))
+    weather_options$set("quality.temperature.slope_limit" = 5,
+                        "quality.temperature.curvature_limit" = 5)
+    weather <- data.frame(
+        timestamp = as.POSIXct("2021-06-21", tz = "UTC") + c(0, 600, 1800),
+        temperature = c(10, 11, 11)
+    )
+    expect_match(check_sub_daily(weather), "temperature slopes.*temperature curvatures")
+    expect_match(check_sub_daily_temperature(weather), "temperature slopes.*temperature curvatures")
+    expect_error(assert_sub_daily(weather), "temperature slopes.*temperature curvatures")
+    expect_error(assert_sub_daily_temperature(weather), "temperature slopes.*temperature curvatures")
+
+    expect_true(check_sub_daily(weather, slope_limit = NULL, curvature_limit = NULL))
+    expect_true(check_sub_daily_temperature(weather, slope_limit = NULL, curvature_limit = NULL))
+    expect_match(check_sub_daily(weather, slope_limit = NULL), "temperature curvatures")
+    expect_match(check_sub_daily_temperature(weather, curvature_limit = NULL), "temperature slopes")
+
+    weather_options$set("quality.temperature.slope_limit" = 7,
+                        "quality.temperature.curvature_limit" = 7)
+    expect_true(check_sub_daily(weather))
+    expect_true(check_sub_daily_temperature(weather))
+    expect_identical(assert_sub_daily(weather), weather)
+    expect_identical(assert_sub_daily_temperature(weather), weather)
+    expect_match(check_sub_daily(weather, slope_limit = 5), "temperature slopes")
+    expect_match(check_sub_daily_temperature(weather, curvature_limit = 5), "temperature curvatures")
 })
 
 test_that("temperature checking optionally compares minima with sunrise", {
     weather <- make_dawn_weather(-27.5, 153)
     expect_true(ignore_partial_days(check_sub_daily_temperature(
-        weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 900
+        weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 900,
+        slope_limit = NULL, curvature_limit = NULL
     )))
     weather <- make_dawn_weather(-27.5, 153, away = TRUE)
     expect_match(ignore_partial_days(check_sub_daily_temperature(
@@ -287,7 +328,8 @@ test_that("temperature checking optionally compares minima with sunrise", {
     )), "sunrise")
     weather <- make_dawn_weather(-27.5, 153, tied = TRUE)
     expect_true(ignore_partial_days(check_sub_daily_temperature(
-        weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 900
+        weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 900,
+        slope_limit = NULL, curvature_limit = NULL
     )))
 })
 
@@ -332,7 +374,7 @@ test_that("sunrise check uses the configurable bad-day fraction", {
     }
     expect_true(ignore_partial_days(check_sub_daily_temperature(
         weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 900,
-        sunrise_bad_fraction = 0.5
+        sunrise_bad_fraction = 0.5, slope_limit = NULL, curvature_limit = NULL
     )))
     expect_match(ignore_partial_days(check_sub_daily_temperature(
         weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 900,
@@ -364,7 +406,8 @@ test_that("sunrise check uses the earliest tied minimum", {
     minima <- which(weather$temperature == 10)
     weather$temperature[minima - 12L] <- 10
     expect_true(ignore_partial_days(check_sub_daily_temperature(
-        weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 900
+        weather, latitude = -27.5, longitude = 153, sunrise_tolerance = 900,
+        slope_limit = NULL, curvature_limit = NULL
     )))
 })
 
