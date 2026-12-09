@@ -14,7 +14,7 @@ check_sub_daily(
   timestamp = "timestamp",
   temperature = "temperature",
   sampling_interval = c(600, 1200),
-  temperature_range = NULL,
+  temperature_range = weather_options$get("quality.temperature.range"),
   slope_limit = NULL,
   curvature_limit = NULL,
   latitude = NULL,
@@ -28,7 +28,7 @@ assert_sub_daily(
   timestamp = "timestamp",
   temperature = "temperature",
   sampling_interval = c(600, 1200),
-  temperature_range = NULL,
+  temperature_range = weather_options$get("quality.temperature.range"),
   slope_limit = NULL,
   curvature_limit = NULL,
   latitude = NULL,
@@ -54,7 +54,7 @@ check_sub_daily_temperature(
   timestamp = "timestamp",
   temperature = "temperature",
   sampling_interval = c(600, 1200),
-  temperature_range = NULL,
+  temperature_range = weather_options$get("quality.temperature.range"),
   slope_limit = NULL,
   curvature_limit = NULL,
   latitude = NULL,
@@ -68,7 +68,7 @@ assert_sub_daily_temperature(
   timestamp = "timestamp",
   temperature = "temperature",
   sampling_interval = c(600, 1200),
-  temperature_range = NULL,
+  temperature_range = weather_options$get("quality.temperature.range"),
   slope_limit = NULL,
   curvature_limit = NULL,
   latitude = NULL,
@@ -91,8 +91,9 @@ defaulting to \code{c(600, 1200)} (10 to 20 minutes). Both bounds must be
 positive and less than one day. A single number specifies an exact
 interval.}
 
-\item{temperature_range}{Optional ordered, finite, inclusive numeric bounds
-for temperature. If \code{NULL}, no range check is performed.}
+\item{temperature_range}{Ordered, finite, inclusive numeric bounds for
+temperature. Defaults to \code{weather_options$get("quality.temperature.range")}.
+If \code{NULL}, no range check is performed.}
 
 \item{slope_limit, curvature_limit}{Optional non-negative limits. Slope is
 the change in temperature per second; curvature is the difference
@@ -129,7 +130,7 @@ selections raise errors in both forms.
 \description{
 Check timestamps and temperatures together or independently. Timestamp
 checks detect duplicates and unexpected sampling intervals. Temperature
-checks detect missing values and optionally extremes, rapid changes, and
+checks detect missing values and extremes, and optionally rapid changes and
 daily minima away from sunrise. Records are not changed or filled.
 Temperature-only checks require timestamps but do not report timestamp
 duplicates or unexpected intervals; use the timestamp check for those.

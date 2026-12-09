@@ -13,6 +13,7 @@ methods to get and set weather-related parameters.
 \section{Available Options}{
 
 \describe{
+\item{quality.temperature.range}{Inclusive temperature bounds for sub-daily checks. Default: c(-20, 40)}
 \item{extreme.frost_threshold}{Frost threshold for extreme weather events. Default: 0}
 \item{require_full_year}{Whether to require a full year of data for certain calculations. Default: TRUE}
 }

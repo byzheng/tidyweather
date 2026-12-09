@@ -228,8 +228,35 @@ test_that("temperature changes use only eligible observation pairs", {
     expect_false(grepl("slopes", result))
     weather <- data.frame(timestamp = start + c(0, 900, 900, 1800),
                           temperature = c(10, 20, 21, 100))
-    expect_true(check_sub_daily_temperature(weather, slope_limit = 0))
+    expect_true(check_sub_daily_temperature(weather, slope_limit = 0,
+                                            temperature_range = NULL))
     expect_error(assert_sub_daily_temperature(weather, temperature_range = c(0, 50)),
+                 "outside the allowed range")
+})
+
+test_that("temperature range defaults to the current weather option", {
+    original <- weather_options$get("quality.temperature.range")
+    on.exit(weather_options$set("quality.temperature.range" = original))
+    weather_options$set("quality.temperature.range" = c(-20, 40))
+    weather <- data.frame(
+        timestamp = as.POSIXct("2021-06-21", tz = "UTC") + c(0, 900),
+        temperature = c(10, 45)
+    )
+
+    expect_match(check_sub_daily(weather), "outside the allowed range")
+    expect_match(check_sub_daily_temperature(weather), "outside the allowed range")
+    expect_error(assert_sub_daily(weather), "outside the allowed range")
+    expect_error(assert_sub_daily_temperature(weather), "outside the allowed range")
+
+    weather_options$set("quality.temperature.range" = c(-30, 50))
+    expect_true(check_sub_daily(weather))
+    expect_true(check_sub_daily_temperature(weather))
+    expect_identical(assert_sub_daily(weather), weather)
+    expect_identical(assert_sub_daily_temperature(weather), weather)
+
+    expect_true(check_sub_daily(weather, temperature_range = NULL))
+    expect_true(check_sub_daily_temperature(weather, temperature_range = NULL))
+    expect_match(check_sub_daily(weather, temperature_range = c(0, 40)),
                  "outside the allowed range")
 })
 

@@ -2,7 +2,7 @@
 #'
 #' Check timestamps and temperatures together or independently. Timestamp
 #' checks detect duplicates and unexpected sampling intervals. Temperature
-#' checks detect missing values and optionally extremes, rapid changes, and
+#' checks detect missing values and extremes, and optionally rapid changes and
 #' daily minima away from sunrise. Records are not changed or filled.
 #' Temperature-only checks require timestamps but do not report timestamp
 #' duplicates or unexpected intervals; use the timestamp check for those.
@@ -32,8 +32,9 @@
 #'   defaulting to `c(600, 1200)` (10 to 20 minutes). Both bounds must be
 #'   positive and less than one day. A single number specifies an exact
 #'   interval.
-#' @param temperature_range Optional ordered, finite, inclusive numeric bounds
-#'   for temperature. If `NULL`, no range check is performed.
+#' @param temperature_range Ordered, finite, inclusive numeric bounds for
+#'   temperature. Defaults to `weather_options$get("quality.temperature.range")`.
+#'   If `NULL`, no range check is performed.
 #' @param slope_limit,curvature_limit Optional non-negative limits. Slope is
 #'   the change in temperature per second; curvature is the difference
 #'   between consecutive slopes. Only consecutive, non-missing observations
@@ -99,7 +100,8 @@
 #' @export
 check_sub_daily <- function(
     data, timestamp = "timestamp", temperature = "temperature",
-    sampling_interval = c(600, 1200), temperature_range = NULL,
+    sampling_interval = c(600, 1200),
+    temperature_range = weather_options$get("quality.temperature.range"),
     slope_limit = NULL, curvature_limit = NULL,
     latitude = NULL, longitude = NULL,
     sunrise_tolerance = 10800, sunrise_bad_fraction = 0.5
@@ -117,7 +119,8 @@ check_sub_daily <- function(
 #' @export
 assert_sub_daily <- function(
     data, timestamp = "timestamp", temperature = "temperature",
-    sampling_interval = c(600, 1200), temperature_range = NULL,
+    sampling_interval = c(600, 1200),
+    temperature_range = weather_options$get("quality.temperature.range"),
     slope_limit = NULL, curvature_limit = NULL,
     latitude = NULL, longitude = NULL,
     sunrise_tolerance = 10800, sunrise_bad_fraction = 0.5
@@ -163,7 +166,8 @@ assert_sub_daily_times <- function(
 #' @export
 check_sub_daily_temperature <- function(
     data, timestamp = "timestamp", temperature = "temperature",
-    sampling_interval = c(600, 1200), temperature_range = NULL,
+    sampling_interval = c(600, 1200),
+    temperature_range = weather_options$get("quality.temperature.range"),
     slope_limit = NULL, curvature_limit = NULL,
     latitude = NULL, longitude = NULL, sunrise_tolerance = 10800,
     sunrise_bad_fraction = 0.5
@@ -181,7 +185,8 @@ check_sub_daily_temperature <- function(
 #' @export
 assert_sub_daily_temperature <- function(
     data, timestamp = "timestamp", temperature = "temperature",
-    sampling_interval = c(600, 1200), temperature_range = NULL,
+    sampling_interval = c(600, 1200),
+    temperature_range = weather_options$get("quality.temperature.range"),
     slope_limit = NULL, curvature_limit = NULL,
     latitude = NULL, longitude = NULL, sunrise_tolerance = 10800,
     sunrise_bad_fraction = 0.5

@@ -12,6 +12,7 @@ thermaltime_validator <- function(value) {
 #'
 #' @section Available Options:
 #' \describe{
+#'   \item{quality.temperature.range}{Inclusive temperature bounds for sub-daily checks. Default: c(-20, 40)}
 #'   \item{extreme.frost_threshold}{Frost threshold for extreme weather events. Default: 0}
 #'   \item{require_full_year}{Whether to require a full year of data for certain calculations. Default: TRUE}
 #' }
@@ -51,6 +52,6 @@ weather_options <- optree::create_options_manager(
     validators = list(
         "extreme.frost_threshold" = optree::v_numeric_range(-10, 10),
         "require_full_year" = optree::v_logical_scalar(),
-        "quality.temperature.range" = optree::v_numeric_vector(min_len = 2)
+        "quality.temperature.range" = optree::v_numeric_vector(len = 2)
     )
 )
