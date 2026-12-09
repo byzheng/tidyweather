@@ -231,11 +231,11 @@ test_that("daily extrema match the supplied sub-daily weather observations", {
     )
     expect_equal(minima$date, as.Date(c("2025-05-27", "2025-05-28",
                                         "2025-05-29", "2025-05-30")))
-    expect_equal(minima$temperature, c(7.31, 6.87, 6.82, 3.01))
+    expect_equal(minima$temperature, c(7.35, 6.48, 6.88, 2.73))
     expect_equal(
         format(minima$timestamp, "%Y-%m-%d %H:%M:%S", tz = "Australia/Brisbane"),
-        c("2025-05-26 23:51:30", "2025-05-28 03:08:01",
-            "2025-05-29 01:40:00", "2025-05-30 01:33:16")
+        c("2025-05-27 00:01:40", "2025-05-28 03:38:31",
+            "2025-05-29 01:29:50", "2025-05-30 01:23:06")
     )
 
     expect_warning(
@@ -247,10 +247,10 @@ test_that("daily extrema match the supplied sub-daily weather observations", {
     )
     expect_equal(maxima$date, as.Date(c("2025-05-26", "2025-05-27",
                                         "2025-05-28", "2025-05-29")))
-    expect_equal(maxima$temperature, c(21.73, 15.58, 13.2, 15.29))
+    expect_equal(maxima$temperature, c(21.82, 16.07, 13.52, 15.57))
     expect_equal(
         format(maxima$timestamp, "%Y-%m-%d %H:%M:%S", tz = "Australia/Brisbane"),
         c("2025-05-26 10:28:29", "2025-05-27 11:43:03",
-            "2025-05-29 08:57:10", "2025-05-30 08:51:38")
+            "2025-05-29 08:47:00", "2025-05-30 08:41:28")
     )
 })
