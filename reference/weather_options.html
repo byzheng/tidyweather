@@ -15,7 +15,7 @@ methods to get and set weather-related parameters."><!-- Google tag (gtag.js) --
 
     <a class="navbar-brand me-2" href="../index.html">tidyweather</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.6</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -59,7 +59,16 @@ methods to get and set weather-related parameters.</p>
     <h2 id="available-options">Available Options<a class="anchor" aria-label="anchor" href="#available-options"></a></h2>
 
 
-<dl><dt>extreme.frost_threshold</dt>
+<dl><dt>quality.temperature.range</dt>
+<dd><p>Inclusive temperature bounds for sub-daily checks. Default: c(-20, 50)</p></dd>
+
+<dt>quality.temperature.slope_limit</dt>
+<dd><p>Maximum absolute temperature slope in degrees Celsius per hour. Default: 5</p></dd>
+
+<dt>quality.temperature.curvature_limit</dt>
+<dd><p>Maximum absolute change between consecutive slopes in degrees Celsius per hour. Default: 5</p></dd>
+
+<dt>extreme.frost_threshold</dt>
 <dd><p>Frost threshold for extreme weather events. Default: 0</p></dd>
 
 <dt>require_full_year</dt>

@@ -11,6 +11,20 @@ weather_options
 
 ## Available Options
 
+- quality.temperature.range:
+
+  Inclusive temperature bounds for sub-daily checks. Default: c(-20, 50)
+
+- quality.temperature.slope_limit:
+
+  Maximum absolute temperature slope in degrees Celsius per hour.
+  Default: 5
+
+- quality.temperature.curvature_limit:
+
+  Maximum absolute change between consecutive slopes in degrees Celsius
+  per hour. Default: 5
+
 - extreme.frost_threshold:
 
   Frost threshold for extreme weather events. Default: 0

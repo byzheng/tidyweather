@@ -134,6 +134,8 @@ and Innovation.
 - [`relative_humidity()`](https://tidyweather.bangyou.me/reference/relative_humidity.md)
   : Estimate Relative Humidity from Air Temperature and Dew Point
   Temperature
+- [`resample_sub_daily()`](https://tidyweather.bangyou.me/reference/resample_sub_daily.md)
+  : Adaptively resample irregular sub-daily records
 - [`spherical_distance()`](https://tidyweather.bangyou.me/reference/spherical_distance.md)
   : Calculate the sphere distance between two points on the Earth
 - [`summarise_weather()`](https://tidyweather.bangyou.me/reference/summarise_weather.md)

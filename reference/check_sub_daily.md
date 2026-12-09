@@ -2,7 +2,7 @@
 
 Check timestamps and temperatures together or independently. Timestamp
 checks detect duplicates and unexpected sampling intervals. Temperature
-checks detect missing values and optionally extremes, rapid changes, and
+checks detect missing values, extremes, rapid changes, and optionally
 daily minima away from sunrise. Records are not changed or filled.
 Temperature-only checks require timestamps but do not report timestamp
 duplicates or unexpected intervals; use the timestamp check for those.
@@ -15,9 +15,9 @@ check_sub_daily(
   timestamp = "timestamp",
   temperature = "temperature",
   sampling_interval = c(600, 1200),
-  temperature_range = NULL,
-  slope_limit = NULL,
-  curvature_limit = NULL,
+  temperature_range = weather_options$get("quality.temperature.range"),
+  slope_limit = weather_options$get("quality.temperature.slope_limit"),
+  curvature_limit = weather_options$get("quality.temperature.curvature_limit"),
   latitude = NULL,
   longitude = NULL,
   sunrise_tolerance = 10800,
@@ -29,9 +29,9 @@ assert_sub_daily(
   timestamp = "timestamp",
   temperature = "temperature",
   sampling_interval = c(600, 1200),
-  temperature_range = NULL,
-  slope_limit = NULL,
-  curvature_limit = NULL,
+  temperature_range = weather_options$get("quality.temperature.range"),
+  slope_limit = weather_options$get("quality.temperature.slope_limit"),
+  curvature_limit = weather_options$get("quality.temperature.curvature_limit"),
   latitude = NULL,
   longitude = NULL,
   sunrise_tolerance = 10800,
@@ -55,9 +55,9 @@ check_sub_daily_temperature(
   timestamp = "timestamp",
   temperature = "temperature",
   sampling_interval = c(600, 1200),
-  temperature_range = NULL,
-  slope_limit = NULL,
-  curvature_limit = NULL,
+  temperature_range = weather_options$get("quality.temperature.range"),
+  slope_limit = weather_options$get("quality.temperature.slope_limit"),
+  curvature_limit = weather_options$get("quality.temperature.curvature_limit"),
   latitude = NULL,
   longitude = NULL,
   sunrise_tolerance = 10800,
@@ -69,9 +69,9 @@ assert_sub_daily_temperature(
   timestamp = "timestamp",
   temperature = "temperature",
   sampling_interval = c(600, 1200),
-  temperature_range = NULL,
-  slope_limit = NULL,
-  curvature_limit = NULL,
+  temperature_range = weather_options$get("quality.temperature.range"),
+  slope_limit = weather_options$get("quality.temperature.slope_limit"),
+  curvature_limit = weather_options$get("quality.temperature.curvature_limit"),
   latitude = NULL,
   longitude = NULL,
   sunrise_tolerance = 10800,
@@ -101,16 +101,21 @@ assert_sub_daily_temperature(
 
 - temperature_range:
 
-  Optional ordered, finite, inclusive numeric bounds for temperature. If
-  `NULL`, no range check is performed.
+  Ordered, finite, inclusive numeric bounds for temperature. Defaults to
+  `weather_options$get("quality.temperature.range")`. If `NULL`, no
+  range check is performed.
 
 - slope_limit, curvature_limit:
 
-  Optional non-negative limits. Slope is the change in temperature per
-  second; curvature is the difference between consecutive slopes. Only
-  consecutive, non-missing observations within the accepted interval are
-  used. Observations at duplicate timestamps are excluded from these
-  checks. If a limit is `NULL`, that check is skipped.
+  Optional non-negative limits in degrees Celsius per hour. Slope is the
+  temperature change per hour; curvature is the difference between
+  consecutive slopes, not a second derivative. Its value depends on the
+  sampling interval. Only consecutive, non-missing observations within
+  the accepted interval are used. Observations at duplicate timestamps
+  are excluded from these checks. The defaults are
+  `weather_options$get("quality.temperature.slope_limit")` and
+  `weather_options$get("quality.temperature.curvature_limit")`,
+  respectively. If a limit is `NULL`, that check is skipped.
 
 - latitude, longitude:
 
@@ -202,7 +207,8 @@ sites <- data.frame(
 )
 sites |>
   dplyr::group_by(site) |>
-  assert_sub_daily(latitude = site_latitude, longitude = site_longitude)
+  assert_sub_daily(latitude = site_latitude, longitude = site_longitude,
+                   slope_limit = NULL, curvature_limit = NULL)
 #> Warning: incomplete days omitted: 2021-06-20, 2021-06-25
 #> Warning: incomplete days omitted: 2021-06-20, 2021-06-25
 

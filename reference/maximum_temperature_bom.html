@@ -21,7 +21,7 @@ occurs."><!-- Google tag (gtag.js) --><script async src="https://www.googletagma
 
     <a class="navbar-brand me-2" href="../index.html">tidyweather</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.6</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -110,6 +110,35 @@ the window starts at 9 am), <code>temperature</code> (maximum) and <code>timesta
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>See <code><a href="minimum_temperature_bom.html">minimum_temperature_bom()</a></code> for how the local standard time and window
 completeness are determined.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="observation-windows">Observation windows<a class="anchor" aria-label="anchor" href="#observation-windows"></a></h2>
+
+
+<p>For a window from 9 am on day D to 9 am on day D + 1, the minimum is
+labelled D + 1 and the maximum is labelled D. Thus, the minimum and maximum
+labelled with the same date come from different windows.</p>
+<p>The extreme is determined from all usable observations in the window,
+regardless of when it occurs. For example, a temperature before 9 am on
+D + 1 may be the maximum labelled D, even if it is warmer than the
+preceding afternoon. No correction is applied.</p>
+<p>This implementation includes the 9 am observation at the start of the
+window and excludes the one at its end. BoM's exact treatment of an
+observation at 9 am has not been verified. Values are calculated from the
+supplied observations and can differ from BoM's measured extrema when
+sampling intervals miss a peak or trough. BoM notes that historical
+observation practices, including the use of daylight saving, have varied.</p>
+<p>A window is complete when usable observations cover it with no gap longer
+than <code>max_gap</code>, including the gaps between the window boundaries and the
+nearest observations. This checks sampling coverage, not whether an
+unobserved temperature was lower. Incomplete windows are omitted with a
+warning.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
+    <p>Bureau of Meteorology,
+<a href="https://www.bom.gov.au/climate/cdo/about/about-airtemp-data.shtml" class="external-link">https://www.bom.gov.au/climate/cdo/about/about-airtemp-data.shtml</a>
+(About Air Temperature Data).</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
