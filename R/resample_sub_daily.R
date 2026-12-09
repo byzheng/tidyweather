@@ -165,10 +165,8 @@ resample_sub_daily_one <- function(df, ts_name, val_name, min_sec, target_sec,
         }
     }
 
-    out <- tibble::tibble(
-        !!ts_name := times[ord][last],
-        !!val_name := out_val
-    )
+    out <- tibble::tibble(times[ord][last], out_val, .name_repair = "minimal")
+    names(out) <- c(ts_name, val_name)
     if (isTRUE(keep_n)) {
         out$n <- as.integer(size)
     }
