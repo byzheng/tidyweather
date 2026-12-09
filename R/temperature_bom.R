@@ -14,9 +14,8 @@
 #' Note: the window is half-open, so an observation at exactly 09:00 starts the
 #' next window. A fixed window can also pick an extreme from the wrong day. For
 #' example, a warm morning before 9 am on `D + 1` that is hotter than the
-#' afternoon of `D` becomes the maximum labelled `D`, matching the BoM
-#' convention. It is not corrected. The treatment of an observation at exactly
-#' 09:00 by BoM has not been verified.
+#' afternoon of `D` becomes the maximum labelled `D`. It is not corrected.
+#' BoM's treatment of an observation at exactly 09:00 has not been verified.
 #'
 #' @param extreme `"min"` or `"max"`.
 #' @noRd
@@ -143,6 +142,23 @@ bom_daily_extreme <- function(
 #' uses the instant of each timestamp, so it does not depend on the time zone
 #' attribute of `timestamp`; it assumes the instants are correct.
 #'
+#' @section Observation windows:
+#' For a window from 9 am on day D to 9 am on day D + 1, the minimum is
+#' labelled D + 1 and the maximum is labelled D. Thus, the minimum and maximum
+#' labelled with the same date come from different windows.
+#'
+#' The extreme is determined from all usable observations in the window,
+#' regardless of when it occurs. For example, a temperature before 9 am on
+#' D + 1 may be the maximum labelled D, even if it is warmer than the
+#' preceding afternoon. No correction is applied.
+#'
+#' This implementation includes the 9 am observation at the start of the
+#' window and excludes the one at its end. BoM's exact treatment of an
+#' observation at 9 am has not been verified. Values are calculated from the
+#' supplied observations and can differ from BoM's measured extrema when
+#' sampling intervals miss a peak or trough. BoM notes that historical
+#' observation practices, including the use of daylight saving, have varied.
+#'
 #' A window is complete when usable observations cover it with no gap longer
 #' than `max_gap`, including the gaps between the window boundaries and the
 #' nearest observations. This checks sampling coverage, not whether an
@@ -168,6 +184,9 @@ bom_daily_extreme <- function(
 #'   `timestamp` (original timestamp of the minimum). Ties use the earliest
 #'   timestamp. Missing temperatures are not usable observations; missing
 #'   timestamps are ignored.
+#' @references Bureau of Meteorology,
+#'   \url{https://www.bom.gov.au/climate/cdo/about/about-airtemp-data.shtml}
+#'   (About Air Temperature Data).
 #' @seealso [maximum_temperature_bom()], [minimum_temperature()]
 #' @examples
 #' times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:71 * 3600
@@ -194,10 +213,14 @@ minimum_temperature_bom <- function(data, timestamp, temperature,
 #' See [minimum_temperature_bom()] for how the local standard time and window
 #' completeness are determined.
 #'
+#' @inheritSection minimum_temperature_bom Observation windows
 #' @inheritParams minimum_temperature_bom
 #' @return A tibble with one row per complete window: `date` (the day on which
 #'   the window starts at 9 am), `temperature` (maximum) and `timestamp`
 #'   (original timestamp of the maximum). Ties use the earliest timestamp.
+#' @references Bureau of Meteorology,
+#'   \url{https://www.bom.gov.au/climate/cdo/about/about-airtemp-data.shtml}
+#'   (About Air Temperature Data).
 #' @seealso [minimum_temperature_bom()], [maximum_temperature()]
 #' @examples
 #' times <- as.POSIXct("2021-06-21", tz = "Australia/Brisbane") + 0:71 * 3600
