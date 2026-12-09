@@ -44,8 +44,8 @@ weather_options <- optree::create_options_manager(
         quality = list(
             temperature = list(
                 range = c(-20, 50),
-                slope_limit = 20,
-                curvature_limit = 500
+                slope_limit = 50,
+                curvature_limit = 100
             )
         ),
         extreme = list(
