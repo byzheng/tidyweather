@@ -97,6 +97,8 @@ and Innovation.
   : Validate sub-daily weather records
 - [`check_weather()`](https://tidyweather.bangyou.me/reference/check_weather.md)
   : Check weather records for data quality issues
+- [`daily_temperature()`](https://tidyweather.bangyou.me/reference/daily_temperature.md)
+  : Daily minimum and maximum temperatures from sub-daily records
 - [`day_length()`](https://tidyweather.bangyou.me/reference/day_length.md)
   : The time elapsed in hours between the specified sun angle from 90
   degree in am and pm. +ve above the horizon, -ve below the horizon.
@@ -115,10 +117,18 @@ and Innovation.
   : Return a y value from a linear interpolation function
 - [`last_frost_day()`](https://tidyweather.bangyou.me/reference/last_frost_day.md)
   : Calculate the last frost day
+- [`maximum_temperature()`](https://tidyweather.bangyou.me/reference/maximum_temperature.md)
+  : Daily maximum temperature from sub-daily records
+- [`maximum_temperature_bom()`](https://tidyweather.bangyou.me/reference/maximum_temperature_bom.md)
+  : Daily maximum temperature from sub-daily records (BoM convention)
 - [`minimum_temperature()`](https://tidyweather.bangyou.me/reference/minimum_temperature.md)
   : Daily minimum temperature from sub-daily records
+- [`minimum_temperature_bom()`](https://tidyweather.bangyou.me/reference/minimum_temperature_bom.md)
+  : Daily minimum temperature from sub-daily records (BoM convention)
 - [`number_frost_day()`](https://tidyweather.bangyou.me/reference/number_frost_day.md)
   : Calculate the number of frost days
+- [`oz_standard_utc_offset()`](https://tidyweather.bangyou.me/reference/oz_standard_utc_offset.md)
+  : Australian standard time offset from coordinates
 - [`read_weather()`](https://tidyweather.bangyou.me/reference/read_weather.md)
   : Read weather records from a file list and/or a folder list
 - [`relative_humidity()`](https://tidyweather.bangyou.me/reference/relative_humidity.md)

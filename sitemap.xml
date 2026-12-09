@@ -13,6 +13,7 @@
 <url><loc>https://tidyweather.bangyou.me/reference/check_missing_values.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/reference/check_sub_daily.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/reference/check_weather.html</loc></url>
+<url><loc>https://tidyweather.bangyou.me/reference/daily_temperature.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/reference/day_length.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/reference/dew_point.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/reference/index.html</loc></url>
@@ -21,8 +22,12 @@
 <url><loc>https://tidyweather.bangyou.me/reference/interpolate_temperature.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/reference/interpolation_function.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/reference/last_frost_day.html</loc></url>
+<url><loc>https://tidyweather.bangyou.me/reference/maximum_temperature.html</loc></url>
+<url><loc>https://tidyweather.bangyou.me/reference/maximum_temperature_bom.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/reference/minimum_temperature.html</loc></url>
+<url><loc>https://tidyweather.bangyou.me/reference/minimum_temperature_bom.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/reference/number_frost_day.html</loc></url>
+<url><loc>https://tidyweather.bangyou.me/reference/oz_standard_utc_offset.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/reference/read_weather.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/reference/relative_humidity.html</loc></url>
 <url><loc>https://tidyweather.bangyou.me/reference/spherical_distance.html</loc></url>

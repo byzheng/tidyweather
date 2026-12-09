@@ -203,8 +203,8 @@ sites <- data.frame(
 sites |>
   dplyr::group_by(site) |>
   assert_sub_daily(latitude = site_latitude, longitude = site_longitude)
-#> Warning: incomplete days omitted: 2021-06-21, 2021-06-26
-#> Warning: incomplete days omitted: 2021-06-21, 2021-06-26
+#> Warning: incomplete days omitted: 2021-06-20, 2021-06-25
+#> Warning: incomplete days omitted: 2021-06-20, 2021-06-25
 
 # Invalid data return a diagnostic string from the check function.
 observations$air_temp[2] <- NA
