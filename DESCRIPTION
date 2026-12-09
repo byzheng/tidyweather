@@ -25,6 +25,8 @@ Suggests:
     tidyr,
     oz,
     rmarkdown
+Remotes: 
+    byzheng/optree
 VignetteBuilder: knitr
 Config/testthat/edition: 3
 URL: https://tidyweather.bangyou.me/,
