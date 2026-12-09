@@ -35,10 +35,11 @@
 #' @param temperature_range Ordered, finite, inclusive numeric bounds for
 #'   temperature. Defaults to `weather_options$get("quality.temperature.range")`.
 #'   If `NULL`, no range check is performed.
-#' @param slope_limit,curvature_limit Optional non-negative limits. Slope is
-#'   the change in temperature per second; curvature is the difference
-#'   between consecutive slopes. Only consecutive, non-missing observations
-#'   within the accepted interval are used. Observations at duplicate timestamps
+#' @param slope_limit,curvature_limit Optional non-negative limits in degrees
+#'   Celsius per hour. Slope is the temperature change per hour; curvature is
+#'   the difference between consecutive slopes, not a second derivative.
+#'   Its value depends on the sampling interval. Only consecutive, non-missing
+#'   observations within the accepted interval are used. Observations at duplicate timestamps
 #'   are excluded from these checks. If a limit is `NULL`, that check is
 #'   skipped.
 #' @param latitude,longitude Optional site coordinates, as numeric values or
@@ -379,7 +380,7 @@ sub_daily_temperature_issues <- function(
                                 intervals <= sampling_interval[2] + 1e-7) &
             !duplicated_time & !c(FALSE, utils::head(duplicated_time, -1)) &
             !is.na(values) & !c(TRUE, utils::head(is.na(values), -1))
-        slope <- c(NA_real_, diff(values) / diff(seconds))
+        slope <- c(NA_real_, diff(values) / diff(seconds) * 3600)
         slope[!valid_pair] <- NA_real_
         curvature <- c(NA_real_, diff(slope))
         if (!is.null(slope_limit) && any(abs(slope) > slope_limit, na.rm = TRUE)) {

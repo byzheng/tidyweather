@@ -30,15 +30,15 @@ test_that("groups can have the same valid timestamps", {
     )
     grouped <- dplyr::group_by(weather, site)
 
-    expect_true(check_sub_daily(grouped, slope_limit = 0.002))
+    expect_true(check_sub_daily(grouped, slope_limit = 7.2))
     expect_true(check_sub_daily_times(grouped))
-    expect_true(check_sub_daily_temperature(grouped, slope_limit = 0.002))
-    expect_identical(assert_sub_daily(grouped, slope_limit = 0.002), grouped)
+    expect_true(check_sub_daily_temperature(grouped, slope_limit = 7.2))
+    expect_identical(assert_sub_daily(grouped, slope_limit = 7.2), grouped)
     expect_identical(assert_sub_daily_times(grouped), grouped)
-    expect_identical(assert_sub_daily_temperature(grouped, slope_limit = 0.002), grouped)
+    expect_identical(assert_sub_daily_temperature(grouped, slope_limit = 7.2), grouped)
 
     grouped$timestamp[grouped$site == "b"] <- times + 86400
-    expect_true(check_sub_daily(grouped, slope_limit = 0.002))
+    expect_true(check_sub_daily(grouped, slope_limit = 7.2))
 })
 
 test_that("grouped checks identify issues within each group", {
@@ -214,11 +214,11 @@ test_that("temperature changes use only eligible observation pairs", {
     start <- as.POSIXct("2021-06-21", tz = "UTC")
     weather <- data.frame(timestamp = start + c(0, 600, 1800, 3600, 4200),
                           temperature = c(10, 12, 18, 50, 51))
-    result <- check_sub_daily_temperature(weather, slope_limit = 0.003,
-                                          curvature_limit = 0.001)
+    result <- check_sub_daily_temperature(weather, slope_limit = 10.8,
+                                          curvature_limit = 3.6)
     expect_match(result, "2 temperature slopes")
     expect_match(result, "1 temperature curvatures")
-    expect_match(check_sub_daily(weather, slope_limit = 0.003),
+    expect_match(check_sub_daily(weather, slope_limit = 10.8),
                  "unexpected sampling intervals")
 
     weather <- data.frame(timestamp = start + c(0, 900, 1800),
@@ -232,6 +232,19 @@ test_that("temperature changes use only eligible observation pairs", {
                                             temperature_range = NULL))
     expect_error(assert_sub_daily_temperature(weather, temperature_range = c(0, 50)),
                  "outside the allowed range")
+})
+
+test_that("slope and slope change limits use degrees per hour", {
+    weather <- data.frame(
+        timestamp = as.POSIXct("2021-06-21", tz = "UTC") + c(0, 600, 1800),
+        temperature = c(10, 11, 11)
+    )
+    expect_true(check_sub_daily_temperature(weather, slope_limit = 6,
+                                            curvature_limit = 6))
+    expect_match(check_sub_daily_temperature(weather, slope_limit = 5),
+                 "1 temperature slopes")
+    expect_match(check_sub_daily_temperature(weather, curvature_limit = 5),
+                 "1 temperature curvatures")
 })
 
 test_that("temperature range defaults to the current weather option", {
