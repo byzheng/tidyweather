@@ -15,7 +15,6 @@
 #' next window. A fixed window can also pick an extreme from the wrong day. For
 #' example, a warm morning before 9 am on `D + 1` that is hotter than the
 #' afternoon of `D` becomes the maximum labelled `D`. It is not corrected.
-#' BoM's treatment of an observation at exactly 09:00 has not been verified.
 #'
 #' @param extreme `"min"` or `"max"`.
 #' @noRd
@@ -153,8 +152,7 @@ bom_daily_extreme <- function(
 #' preceding afternoon. No correction is applied.
 #'
 #' This implementation includes the 9 am observation at the start of the
-#' window and excludes the one at its end. BoM's exact treatment of an
-#' observation at 9 am has not been verified. Values are calculated from the
+#' window and excludes the one at its end. Values are calculated from the
 #' supplied observations and can differ from BoM's measured extrema when
 #' sampling intervals miss a peak or trough. BoM notes that historical
 #' observation practices, including the use of daylight saving, have varied.
