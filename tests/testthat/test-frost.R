@@ -168,22 +168,22 @@ test_that("sub-daily temperature with real example with regular intervals", {
     }
     weather <- ir_regular(weather$timestamp, weather$temperature)
     names(weather) <- c("timestamp", "temperature")
-    expect_warning(
+    expect_warning(expect_warning(
         duration <- frost_duration(
             weather, timestamp, temperature,
             latitude = -35.1583, 
             longitude = 147.4575,
             threshold = 8,
             max_gap = 3600)
-    )
-    expect_warning(
+    ))
+    expect_warning(expect_warning(
         total <- frost_sum(
             weather, timestamp, temperature,
             latitude = -35.1583, 
             longitude = 147.4575,
             threshold = 8,
             max_gap = 3600)
-    )
+    ))
     expect_equal(nrow(duration), 4)
     manual <- weather |>
         dplyr::mutate(
@@ -217,22 +217,22 @@ test_that("sub-daily temperature with real example irregular interval", {
     skip_if_not(file.exists(sub_daily))
     weather <- read.csv(sub_daily)
     weather$timestamp <- as.POSIXct(weather$timestamp, tz = "Australia/Brisbane")
-    expect_warning(
+    expect_warning(expect_warning(
         duration <- frost_duration(
             weather, timestamp, temperature,
             latitude = -35.1583, 
             longitude = 147.4575,
             threshold = 8,
             max_gap = 3600)
-    )
-    expect_warning(
+    ))
+    expect_warning(expect_warning(
         total <- frost_sum(
             weather, timestamp, temperature,
             latitude = -35.1583, 
             longitude = 147.4575,
             threshold = 8,
             max_gap = 3600)
-    )
+    ))
     expect_equal(nrow(duration), 4)
     # Each temperature applies from its timestamp until the next observation.
     intervals <- weather |>
