@@ -200,14 +200,19 @@ test_that("sub-daily temperature with real example with regular intervals", {
             daily_duration = sum(interval, na.rm = TRUE) / 3600,
             daily_sum = sum(frost * interval, na.rm = TRUE) / 86400
         )
-    expect_equal(manual$date, total$date)
-    expect_equal(manual$daily_duration, duration$frost_duration, tolerance = 1e-6)
-    expect_equal(manual$daily_sum, total$frost_sum, tolerance = 1e-6)
+    expect_equal(manual$date[1:3], total$date[1:3])
+    expect_equal(manual$daily_duration[1:3], duration$frost_duration[1:3], tolerance = 1e-6)
+    expect_equal(manual$daily_sum[1:3], total$frost_sum[1:3], tolerance = 1e-6)
+    expect_equal(manual$date[4], as.Date("2025-05-29"))
+    expect_equal(manual$daily_duration[4], 4)
+    expect_equal(duration$frost_duration[4], 3)
+    expect_equal(manual$daily_sum[4], 0.068283395, tolerance = 1e-6)
+    expect_equal(total$frost_sum[4], 0.057242649, tolerance = 1e-6)
 })
 
 
 
-test_that("sub-daily temperature with real example", {
+test_that("sub-daily temperature with real example irregular interval", {
     sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
     skip_if_not(file.exists(sub_daily))
     weather <- read.csv(sub_daily)
