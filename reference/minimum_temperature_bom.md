@@ -76,10 +76,9 @@ D + 1 may be the maximum labelled D, even if it is warmer than the
 preceding afternoon. No correction is applied.
 
 This implementation includes the 9 am observation at the start of the
-window and excludes the one at its end. BoM's exact treatment of an
-observation at 9 am has not been verified. Values are calculated from
-the supplied observations and can differ from BoM's measured extrema
-when sampling intervals miss a peak or trough. BoM notes that historical
+window and excludes the one at its end. Values are calculated from the
+supplied observations and can differ from BoM's measured extrema when
+sampling intervals miss a peak or trough. BoM notes that historical
 observation practices, including the use of daylight saving, have
 varied.
 
