@@ -152,6 +152,61 @@ test_that("invalid inputs and duplicate timestamps are rejected", {
 
 
 
+
+test_that("sub-daily temperature with real example with regular intervals", {
+    sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
+    skip_if_not(file.exists(sub_daily))
+    weather <- read.csv(sub_daily)
+    weather$timestamp <- as.POSIXct(weather$timestamp, tz = "Australia/Brisbane")
+    ir_regular <- function(x, y, interval = "15 min") {
+        if (length(x) != length(y)) {
+            stop("Require the same length for x and y")
+        }
+        x_out <- seq(from = min(x, na.rm = TRUE), to = max(x, na.rm = TRUE), by = interval)
+        y_out <- spline(x, y, xout = x_out)
+        return(data.frame(x = x_out, y = y_out$y))
+    }
+    weather <- ir_regular(weather$timestamp, weather$temperature)
+    names(weather) <- c("timestamp", "temperature")
+    expect_warning(
+        duration <- frost_duration(
+            weather, timestamp, temperature,
+            latitude = -35.1583, 
+            longitude = 147.4575,
+            threshold = 8,
+            max_gap = 3600)
+    )
+    expect_warning(
+        total <- frost_sum(
+            weather, timestamp, temperature,
+            latitude = -35.1583, 
+            longitude = 147.4575,
+            threshold = 8,
+            max_gap = 3600)
+    )
+    expect_equal(nrow(duration), 4)
+    manual <- weather |>
+        dplyr::mutate(
+            frost = ifelse(temperature < 8, 8 - temperature, 0),
+            interval = c(NA, diff(as.numeric(timestamp)))
+        ) |>
+        dplyr::mutate(
+            timestamp = timestamp + 6.6 * 3600,
+            date = as.Date(timestamp, tz = "Australia/Brisbane")
+        ) |>
+        dplyr::group_by(date) |>
+        dplyr::filter(temperature < 8) |>
+        dplyr::summarise(
+            daily_duration = sum(interval, na.rm = TRUE) / 3600,
+            daily_sum = sum(frost * interval, na.rm = TRUE) / 86400
+        )
+    expect_equal(manual$date, total$date)
+    expect_equal(manual$daily_duration, duration$frost_duration, tolerance = 1e-6)
+    expect_equal(manual$daily_sum, total$frost_sum, tolerance = 1e-6)
+})
+
+
+
 test_that("sub-daily temperature with real example", {
     sub_daily <- system.file("extdata", "hourly-example.csv", package = "tidyweather")
     skip_if_not(file.exists(sub_daily))
@@ -174,24 +229,34 @@ test_that("sub-daily temperature with real example", {
             max_gap = 3600)
     )
     expect_equal(nrow(duration), 4)
-    sun_rise <- sun_rise_set(as.Date("2025-05-26"), latitude = -35.1583, longitude = 147.4575, timezone = "Australia/Brisbane")
-    weather |>
+    # Each temperature applies from its timestamp until the next observation.
+    intervals <- weather |>
+        dplyr::arrange(timestamp) |>
         dplyr::mutate(
-            frost = ifelse(temperature <= 8, 8 - temperature, 0),
-            interval = c(NA, diff(timestamp))
+            end = dplyr::lead(timestamp),
+            frost = 8 - temperature
         ) |>
-        dplyr::mutate(
-            timestamp = timestamp + 6.6 * 3600,
-            date = as.Date(timestamp, tz = "Australia/Brisbane")
-        ) |>
-        dplyr::group_by(date) |>
-        dplyr::filter(temperature <= 8) |>
-        dplyr::summarise(
-            daily_duration = sum(interval, na.rm = TRUE) / 3600,
-            daily_sum = sum(frost * interval, na.rm = TRUE) / 86400
-        )
+        dplyr::filter(!is.na(end), temperature < 8)
 
-    weather |>
-        ggplot2::ggplot() +
-        ggplot2::geom_point(ggplot2::aes(x = timestamp, y = temperature))
+    manual <- lapply(duration$date, function(date) {
+        sunrise <- sun_rise_set(
+            date, latitude = -35.1583, longitude = 147.4575,
+            timezone = "Australia/Brisbane", angle = 0.833
+        )
+        # Count only the part of each interval within this sunrise window.
+        seconds <- pmax(
+            0,
+            pmin(as.numeric(intervals$end), as.numeric(sunrise + 6 * 3600)) -
+                pmax(as.numeric(intervals$timestamp), as.numeric(sunrise - 12 * 3600))
+        )
+        tibble::tibble(
+            date = date,
+            daily_duration = sum(seconds) / 3600,
+            daily_sum = sum(intervals$frost * seconds) / 86400
+        )
+    }) |>
+        dplyr::bind_rows()
+    expect_equal(manual$date, total$date)
+    expect_equal(manual$daily_duration, duration$frost_duration, tolerance = 1e-6)
+    expect_equal(manual$daily_sum, total$frost_sum, tolerance = 1e-6)
 })
