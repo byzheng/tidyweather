@@ -21,6 +21,9 @@
 - [`dew_point()`](https://tidyweather.bangyou.me/reference/dew_point.md)
   : Estimate Dew Point Temperature from Air Temperature and Relative
   Humidity
+- [`frost_duration()`](https://tidyweather.bangyou.me/reference/frost_duration.md)
+  [`frost_sum()`](https://tidyweather.bangyou.me/reference/frost_duration.md)
+  : Daily frost duration and sum
 - [`interpolate_3hr()`](https://tidyweather.bangyou.me/reference/interpolate_3hr.md)
   : Interpolate 3-Hourly Temperature Values using sine curve.
 - [`interpolate_hourly_sin_pp_adjusted()`](https://tidyweather.bangyou.me/reference/interpolate_hourly_sin_pp_adjusted.md)
