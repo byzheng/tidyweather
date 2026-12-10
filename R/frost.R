@@ -1,25 +1,35 @@
 #' Daily frost duration and sum
 #'
-#' Calculate frost from sub-daily temperatures over local true solar days.
-#' [center_time()] aligns solar noon to 12:00; dates and midnight boundaries
-#' are taken from the resulting solar-aligned UTC frame, independently of
-#' the time zone used to display the input timestamps. Solar noon uses the
-#' approximate equation of time in [center_time()].
+#' Calculate frost from sub-daily temperatures during the night around each
+#' sunrise. The window runs from 12 hours before sunrise to 6 hours after
+#' sunrise, and is labelled with the local date of that sunrise. The
+#' conventional sunrise angle of 0.833 degrees below the horizon is used.
+#' Sunrise dates use a fixed time zone derived from longitude, independently
+#' of the time zone used to display the input timestamps.
+#'
+#' [maximum_temperature()] checks for days with a maximum below `threshold`;
+#' these cause an error because frost can extend outside the night window.
+#' Its BoM maximum covers 9 am on the labelled date to 9 am the next day in
+#' local standard time, not a midnight-to-midnight calendar day. A frost
+#' window is omitted if its corresponding daily maximum is unavailable.
+#' Consequently these functions currently support the Australian locations
+#' accepted by [maximum_temperature()].
 #'
 #' Each recorded temperature is held constant until the next usable
 #' observation; temperatures are not interpolated. Intervals crossing a
-#' solar-day boundary are split between days. A day is complete only when
-#' usable observations bracket both boundaries and every intervening
-#' observation interval is at most `max_gap`. Incomplete days are omitted
-#' with a warning. Missing temperatures are not usable observations and
-#' missing timestamps are ignored.
+#' window boundary are split at the boundary. Each window is complete only
+#' when usable observations bracket both boundaries and every intervening
+#' observation interval is at most `max_gap`. Incomplete windows are omitted
+#' with a warning. The daytime gap between consecutive windows is excluded.
+#' Missing temperatures are not usable observations and missing timestamps
+#' are ignored.
 #'
 #' @param data A non-empty data frame, optionally grouped by site.
 #' @param timestamp,temperature <[`tidy-select`][dplyr::dplyr_tidy_select]>
 #'   Columns containing POSIXct timestamps and numeric temperatures.
 #' @param latitude,longitude Site coordinates in degrees, as numbers or
-#'   columns with one unique value per group. Longitude determines solar time;
-#'   latitude is validated for consistency with other site-based functions.
+#'   columns with one unique value per group. Both determine sunrise and the
+#'   standard time used for daily maximum temperatures.
 #' @param threshold Frost threshold in degrees Celsius. Defaults to 0;
 #'   temperatures exactly equal to the threshold are not frost.
 #' @param max_gap Maximum interval in seconds between usable observations.
@@ -122,28 +132,47 @@ frost_daily <- function(data, ts_quo, temp_quo, lat_quo, lon_quo,
     if (anyDuplicated(as.numeric(times))) {
         stop("timestamps must not contain duplicates")
     }
-    solar_times <- as.POSIXct(as.numeric(times), origin = "1970-01-01", tz = "UTC")
-    shifted <- as.numeric(center_time(solar_times, as = 12, to = "rise",
-                                      latitude = latitude, longitude = longitude))
-    if (any(diff(shifted) <= 0)) {
-        stop("solar-aligned timestamps must be strictly increasing")
+    maxima <- maximum_temperature(
+        data, timestamp = !!ts_quo, temperature = !!temp_quo,
+        latitude = latitude, longitude = longitude, max_gap = max_gap
+    )
+    below <- maxima$date[maxima$temperature < threshold]
+    if (length(below)) {
+        stop("daily maximum temperature is below the frost threshold on: ",
+             paste(format(below), collapse = ", "), call. = FALSE)
     }
-    days <- seq(floor(min(shifted) / 86400), floor(max(shifted) / 86400))
+
+    # A fixed longitude-based zone keeps the sunrise's local date independent
+    # of the input time zone and daylight-saving transitions.
+    offset <- round(longitude / 15)
+    timezone <- if (offset == 0) "UTC" else sprintf("Etc/GMT%+d", -offset)
+    local_dates <- as.Date(format(times, "%Y-%m-%d", tz = timezone))
+    dates <- seq(min(local_dates) - 1, max(local_dates) + 1, by = "day")
+    noon <- as.POSIXct(paste(dates, "12:00:00"), tz = timezone)
+    centered <- center_time(noon, as = 12, to = "rise", latitude = latitude,
+                            longitude = longitude, angle = 0.833)
+    # Recover the sunrise instant from the shift that places it at noon.
+    sunrise <- 2 * as.numeric(noon) - as.numeric(centered)
+    starts <- sunrise - 12 * 3600
+    ends <- sunrise + 6 * 3600
+    overlaps <- starts < max(as.numeric(times)) & ends > min(as.numeric(times))
+    dates <- dates[overlaps]
+    starts <- starts[overlaps]
+    ends <- ends[overlaps]
     usable <- !is.na(temp)
     seconds <- as.numeric(times[usable])
-    shifted <- shifted[usable]
     temp <- temp[usable]
 
-    calculate_day <- function(day) {
-        start <- day * 86400
-        end <- start + 86400
-        if (length(shifted) < 2L || shifted[1L] > start ||
-            shifted[length(shifted)] < end) {
+    calculate_day <- function(i) {
+        start <- starts[i]
+        end <- ends[i]
+        if (length(seconds) < 2L || seconds[1L] > start ||
+            seconds[length(seconds)] < end) {
             return(NA_real_)
         }
-        first <- findInterval(start, shifted)
-        last <- findInterval(end, shifted)
-        if (shifted[last] == end) {
+        first <- findInterval(start, seconds)
+        last <- findInterval(end, seconds)
+        if (seconds[last] == end) {
             last <- last - 1L
         }
         index <- seq.int(first, last)
@@ -151,22 +180,21 @@ frost_daily <- function(data, ts_quo, temp_quo, lat_quo, lon_quo,
         if (any(elapsed > max_gap)) {
             return(NA_real_)
         }
-        # Split an observed interval at solar midnight, preserving elapsed time.
-        fraction <- (pmin(shifted[index + 1L], end) -
-                     pmax(shifted[index], start)) /
-                    (shifted[index + 1L] - shifted[index])
+        # Split observed intervals at the sunrise-window boundaries.
+        duration <- pmin(seconds[index + 1L], end) -
+                    pmax(seconds[index], start)
         frost <- temp[index] < threshold
-        duration <- elapsed * fraction
         if (output == "frost_duration") {
             sum(duration[frost]) / 3600
         } else {
             sum((threshold - temp[index][frost]) * duration[frost]) / 86400
         }
     }
-    values <- vapply(days, calculate_day, numeric(1))
-    dates <- as.Date(days, origin = "1970-01-01")
+    values <- vapply(seq_along(dates), calculate_day, numeric(1))
+    missing_maximum <- !dates %in% maxima$date
+    values[missing_maximum] <- NA_real_
     if (anyNA(values)) {
-        warning("incomplete solar days omitted: ",
+        warning("incomplete frost windows or unavailable daily maxima omitted: ",
                 paste(format(dates[is.na(values)]), collapse = ", "),
                 call. = FALSE)
     }

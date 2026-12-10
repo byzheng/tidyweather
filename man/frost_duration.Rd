@@ -32,8 +32,8 @@ frost_sum(
 Columns containing POSIXct timestamps and numeric temperatures.}
 
 \item{latitude, longitude}{Site coordinates in degrees, as numbers or
-columns with one unique value per group. Longitude determines solar time;
-latitude is validated for consistency with other site-based functions.}
+columns with one unique value per group. Both determine sunrise and the
+standard time used for daily maximum temperatures.}
 
 \item{threshold}{Frost threshold in degrees Celsius. Defaults to 0;
 temperatures exactly equal to the threshold are not frost.}
@@ -47,20 +47,30 @@ hours or \code{frost_sum} in degrees Celsius days. Frost sum is the sum of
 \verb{(threshold - temperature) * interval / 24 hours} over frost intervals.
 }
 \description{
-Calculate frost from sub-daily temperatures over local true solar days.
-\code{\link[=center_time]{center_time()}} aligns solar noon to 12:00; dates and midnight boundaries
-are taken from the resulting solar-aligned UTC frame, independently of
-the time zone used to display the input timestamps. Solar noon uses the
-approximate equation of time in \code{\link[=center_time]{center_time()}}.
+Calculate frost from sub-daily temperatures during the night around each
+sunrise. The window runs from 12 hours before sunrise to 6 hours after
+sunrise, and is labelled with the local date of that sunrise. The
+conventional sunrise angle of 0.833 degrees below the horizon is used.
+Sunrise dates use a fixed time zone derived from longitude, independently
+of the time zone used to display the input timestamps.
 }
 \details{
+\code{\link[=maximum_temperature]{maximum_temperature()}} checks for days with a maximum below \code{threshold};
+these cause an error because frost can extend outside the night window.
+Its BoM maximum covers 9 am on the labelled date to 9 am the next day in
+local standard time, not a midnight-to-midnight calendar day. A frost
+window is omitted if its corresponding daily maximum is unavailable.
+Consequently these functions currently support the Australian locations
+accepted by \code{\link[=maximum_temperature]{maximum_temperature()}}.
+
 Each recorded temperature is held constant until the next usable
 observation; temperatures are not interpolated. Intervals crossing a
-solar-day boundary are split between days. A day is complete only when
-usable observations bracket both boundaries and every intervening
-observation interval is at most \code{max_gap}. Incomplete days are omitted
-with a warning. Missing temperatures are not usable observations and
-missing timestamps are ignored.
+window boundary are split at the boundary. Each window is complete only
+when usable observations bracket both boundaries and every intervening
+observation interval is at most \code{max_gap}. Incomplete windows are omitted
+with a warning. The daytime gap between consecutive windows is excluded.
+Missing temperatures are not usable observations and missing timestamps
+are ignored.
 }
 \examples{
 times <- as.POSIXct("2021-06-20", tz = "UTC") + 0:96 * 3600
